@@ -15,8 +15,11 @@
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
   const norm = s => s.toLowerCase().replace(/[’'‘`]/g, '');
-  const tokens = s => norm(s).replace(/https?:\/\/\S+|www\.\S+|\S+\.(com|org|net|io|co)\S*/g, ' ').match(/[a-z0-9]+/g) || [];
+  const stripLinks = s => s.replace(/https?:\/\/\S+|www\.\S+|\S+\.(com|org|net|io|co)\S*/gi, ' ');
+  const tokens = s => norm(stripLinks(s)).match(/[a-z0-9]+/g) || [];
+  const capsWords = s => new Set((stripLinks(s).replace(/[’'‘`]/g, '').match(/\b[A-Z]{3,}\b/g) || []).map(w => w.toLowerCase()));
   const first = n => n.split(' ')[0];
+  const squash = w => w.replace(/(.)\1+/g, '$1');
 
   function rng(seed) {
     let h = 1779033703 ^ seed.length;
@@ -27,36 +30,38 @@
   const pick = (r, arr) => arr[Math.floor(r() * arr.length)];
   function shuffle(r, arr) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
-  // Plural / suffix variants so "trades" matches "trade" and vice versa.
-  function variants(w) {
-    const v = new Set([w, w + 's', w + 'es']);
-    if (w.length > 3 && w.endsWith('s')) v.add(w.slice(0, -1));
-    if (w.length > 4 && w.endsWith('es')) v.add(w.slice(0, -2));
-    if (w.length > 4 && w.endsWith('ies')) v.add(w.slice(0, -3) + 'y');
-    if (w.length > 2 && w.endsWith('y')) v.add(w.slice(0, -1) + 'ies');
-    return v;
+  // Forms of a word that count as the same answer: plurals, -ing/-ed, dropped g ("goin").
+  function forms(w) {
+    const f = new Set([w, w + 's', w + 'es']);
+    const add = x => { if (x.length >= 2) f.add(x); };
+    if (w.length > 3 && w.endsWith('s')) add(w.slice(0, -1));
+    if (w.length > 4 && w.endsWith('es')) add(w.slice(0, -2));
+    if (w.length > 4 && w.endsWith('ies')) add(w.slice(0, -3) + 'y');
+    if (w.length > 2 && w.endsWith('y')) add(w.slice(0, -1) + 'ies');
+    add(w + 'ing'); add(w + 'in'); add(w + 'ed'); add(w + 'd');
+    if (w.endsWith('e')) { add(w.slice(0, -1) + 'ing'); add(w.slice(0, -1) + 'in'); }
+    if (w.length > 5 && w.endsWith('ing')) { add(w.slice(0, -3)); add(w.slice(0, -3) + 'e'); add(w.slice(0, -1)); }
+    if (w.length > 4 && w.endsWith('in')) { add(w + 'g'); add(w.slice(0, -2)); }
+    if (w.length > 4 && w.endsWith('ed')) { add(w.slice(0, -2)); add(w.slice(0, -1)); }
+    return f;
   }
 
-  function containsSeq(tok, seq) {
-    const last = seq.length - 1, vs = variants(seq[last]);
-    outer: for (let i = 0; i + seq.length <= tok.length; i++) {
-      for (let j = 0; j < last; j++) if (tok[i + j] !== seq[j]) continue outer;
-      if (vs.has(tok[i + last])) return true;
+  // Optimal string alignment distance, bailing out once it exceeds max.
+  function dist(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) {
+      let rowMin = Infinity;
+      for (let j = 1; j <= b.length; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+        rowMin = Math.min(rowMin, d[i][j]);
+      }
+      if (rowMin > max) return max + 1;
     }
-    return false;
-  }
-
-  // Rarity: share of all answer "mass" held by answers more common than this one.
-  function tierFor(c, counts) {
-    let total = 0, above = 0;
-    for (const n of counts) { total += n; if (n > c) above += n; }
-    const m = total ? above / total : 1;
-    if (c === 1) return m >= 0.5 ? 5 : 4;
-    if (m >= 0.75) return 4;
-    if (m >= 0.55) return 3;
-    if (m >= 0.35) return 2;
-    if (m >= 0.15) return 1;
-    return 0;
+    return d[a.length][b.length];
   }
 
   // Word answers: rarity is the answer's rate in the pool, with floors so anything
@@ -72,9 +77,9 @@
 
   function build(data) {
     const people = data.people;
-    const major = data.major;                       // people[0..major) are answer choices
+    const major = data.major;                       // people[0..major) get prompts of their own
     const epoch = new Date(data.epoch).getTime();
-    const msgs = data.msgs.map(([t, f, x, ph, r], i) => ({ i, t: new Date(epoch + t * 60000), f, x, ph, r, tok: tokens(x) }));
+    const msgs = data.msgs.map(([t, f, x, ph, r], i) => ({ i, t: new Date(epoch + t * 60000), f, x, ph, r, tok: tokens(x), caps: capsWords(x) }));
     const texted = msgs.filter(m => m.tok.length);
     const players = [...Array(major).keys()];
     const firsts = people.map(first);
@@ -84,6 +89,12 @@
     const index = new Map();
     for (const m of texted) for (const w of new Set(m.tok)) { let a = index.get(w); if (!a) index.set(w, a = []); a.push(m); }
     const globalCounts = new Map([...index].map(([w, a]) => [w, a.length]));
+    const bySquash = new Map(), byFirst = new Map();
+    for (const w of index.keys()) {
+      const s = squash(w);
+      if (!bySquash.has(s)) bySquash.set(s, []); bySquash.get(s).push(w);
+      if (!byFirst.has(w[0])) byFirst.set(w[0], []); byFirst.get(w[0]).push(w);
+    }
 
     function wordCounts(pool, keep) {
       const c = new Map();
@@ -98,29 +109,15 @@
     // counts are computed lazily; with ~50k messages building them all up front is slow
     function wordPrompt(id, text, filter, size, makeCounts, rule) {
       let counts = null;
-      return { id, kind: 'word', text, filter, size, rule, get counts() { return counts || (counts = makeCounts()); } };
+      return { id, text, filter, size, rule: rule || {}, get counts() { return counts || (counts = makeCounts()); } };
     }
     function poolPrompt(id, text, pool, rule) {
       const ids = new Set(pool.map(m => m.i));
       return wordPrompt(id, text, m => ids.has(m.i), pool.length, () => wordCounts(pool), rule);
     }
 
-    function personPrompt(id, text, hits) {
-      // hits: array of [personIndex, message] pairs
-      const counts = new Map();
-      const examples = new Map();
-      for (const [p, m] of hits) {
-        if (p >= major) continue;
-        counts.set(p, (counts.get(p) || 0) + 1);
-        if (!examples.has(p)) examples.set(p, []);
-        examples.get(p).push(m);
-      }
-      return { id, kind: 'person', text, counts, examples };
-    }
-
     const all = [];
-    const sum = map => [...map.values()].reduce((a, b) => a + b, 0);
-    const add = p => { if (p.kind === 'word' ? p.size >= 150 : p.counts.size >= 4 && sum(p.counts) >= 12) all.push(p); };
+    const add = p => { if (p.size >= 150) all.push(p); };
     const filtered = keep => () => new Map([...globalCounts].filter(([w]) => keep(w)));
 
     add(wordPrompt('any', 'Name any word that has been texted in Only Friends.', () => true, texted.length, () => globalCounts));
@@ -129,12 +126,19 @@
     for (const L of LETTERS)
       add(wordPrompt('letter:' + L, `Name a word starting with <b>${L.toUpperCase()}</b> that someone texted.`, () => true, texted.length, filtered(w => w[0] === L), { letter: L }));
     add(wordPrompt('long', 'Name a word with <b>9+ letters</b> that someone texted.', () => true, texted.length, filtered(w => w.length >= 9 && /[a-z]/.test(w)), { minLen: 9 }));
-    const tapped = type => texted.filter(m => m.r.some(r => r[0] === type));
+    const tapped = (type, by) => texted.filter(m => m.r.some(r => r[0] === type && (by == null || r[1] === by)));
     add(poolPrompt('loved', 'Name a word from a text that got a <b>heart</b>.', tapped('L')));
     add(poolPrompt('laughed', 'Name a word from a text that got a <b>laugh</b>.', tapped('H')));
     add(poolPrompt('disliked', 'Name a word from a text that got a <b>thumbs down</b>.', tapped('D')));
     add(poolPrompt('photo', 'Name a word sent as a <b>photo caption</b>.', texted.filter(m => m.ph)));
     add(poolPrompt('late', 'Name a word texted between <b>1 and 5 AM</b>.', texted.filter(m => m.t.getHours() >= 1 && m.t.getHours() < 5)));
+    add(poolPrompt('question', 'Name a word from a text that asked a <b>question</b>.', texted.filter(m => /\?\s*$/.test(m.x))));
+    const capsPool = texted.filter(m => m.caps.size);
+    add(wordPrompt('caps', 'Name a word someone texted in <b>ALL CAPS</b>.', m => m.caps.size > 0, capsPool.length, () => {
+      const c = new Map();
+      for (const m of capsPool) for (const w of m.caps) c.set(w, (c.get(w) || 0) + 1);
+      return c;
+    }, { caps: true }));
     const byMonth = new Map(), byYear = new Map();
     for (const m of texted) {
       const k = m.t.getFullYear() * 12 + m.t.getMonth(), y = m.t.getFullYear();
@@ -152,68 +156,110 @@
         return c;
       }, { both: [A, B] }));
     }
-
-    const names = new Set(firsts.slice(0, major).map(norm));
-    const NOPROMPT = new Set(['kys', 'gay', 'img', 'jpeg', 'heic', 'png']);
-    const sayable = [...globalCounts].filter(([w, c]) => c >= 40 && !STOP.has(w) && !NOPROMPT.has(w) && !names.has(w) && w.length >= 3 && !/^\d+$/.test(w));
-    for (const [w] of sayable) {
-      const hits = index.get(w).map(m => [m.f, m]);
-      const per = new Map(); for (const [f] of hits) per.set(f, (per.get(f) || 0) + 1);
-      // only words someone is known for: one person owns a real share of them
-      if (per.size >= 6 && Math.max(...per.values()) / hits.length >= 0.22) add(personPrompt('said:' + w, `Who has texted the word <b>“${w}”</b>?`, hits));
-    }
-    const reacted = people.map(() => []), hearted = people.map(() => []);
-    for (const m of msgs) for (const [type, by] of m.r) {
-      if (by !== m.f) reacted[m.f].push([by, m]);
-      if (type === 'L' && by !== m.f) hearted[by].push([m.f, m]);
-    }
     for (const p of players) {
       const nm = norm(firsts[p]);
       if (!['will', 'jay'].includes(nm) && firsts.slice(0, major).filter(n => n === firsts[p]).length === 1)
-        add(personPrompt('named:' + p, `Who has mentioned <b>${firsts[p]}</b> by name?`, (index.get(nm) || []).filter(m => m.f !== p).map(m => [m.f, m])));
-      add(personPrompt('reactedTo:' + p, `Who has reacted to one of <b>${short(p)}</b>'s texts?`, reacted[p]));
-      add(personPrompt('heartedBy:' + p, `Whose texts has <b>${short(p)}</b> hearted?`, hearted[p]));
+        add(poolPrompt('named:' + p, `Name a word from a text that mentions <b>${firsts[p]}</b>.`, (index.get(nm) || []).filter(m => m.f !== p)));
+      add(poolPrompt('heartedBy:' + p, `Name a word from a text <b>${short(p)}</b> hearted.`, tapped('L', p).filter(m => m.f !== p)));
     }
-    const sent = pred => msgs.filter(pred).map(m => [m.f, m]);
-    add(personPrompt('photos', 'Who has sent a <b>photo</b> in the chat?', sent(m => m.ph)));
-    add(personPrompt('gotDisliked', 'Whose text got a <b>thumbs down</b>?', sent(m => m.r.some(r => r[0] === 'D'))));
-    add(personPrompt('gotLoved', 'Whose texts got <b>hearts</b>?', sent(m => m.r.some(r => r[0] === 'L'))));
-    add(personPrompt('gotLaughed', 'Whose texts got <b>laughed at</b>?', sent(m => m.r.some(r => r[0] === 'H'))));
-    add(personPrompt('lateNight', 'Who has texted between <b>1 and 5 AM</b>?', sent(m => m.tok.length && m.t.getHours() >= 1 && m.t.getHours() < 5)));
 
     // ---- answering ----
-    function answerWord(pr, raw) {
-      const seq = tokens(raw);
-      if (!seq.length) return { ok: false, why: 'Type a word.' };
-      if (seq.length > 4) return { ok: false, why: 'Keep it to a word or short phrase.' };
-      if (seq.length === 1 && seq[0].length < 2) return { ok: false, why: 'Too short.' };
-      const r = pr.rule || {};
-      if (r.letter && seq[0][0] !== r.letter) return { ok: false, why: `Has to start with ${r.letter.toUpperCase()}.` };
-      if (r.minLen && (seq.length > 1 || seq[0].length < r.minLen)) return { ok: false, why: `Needs ${r.minLen}+ letters.` };
-      const firstWords = seq.length === 1 ? variants(seq[0]) : [seq[0]];
-      const candidates = new Set();
-      for (const w of firstWords) for (const m of index.get(w) || []) candidates.add(m);
-      const pool = [...candidates].filter(m => pr.filter(m) && containsSeq(m.tok, seq));
-      if (r.both) {
-        const [A, B] = r.both;
-        if (!pool.some(m => m.f === A) || !pool.some(m => m.f === B)) return { ok: false, why: pool.length ? 'Only one of them has said that.' : 'Nobody here has said that.' };
+    // Matching is deliberately forgiving: word forms, stretched letters ("brooo"),
+    // small typos, and phrases whose words show up in any order.
+    function messagesWith(words) {
+      const out = new Set();
+      for (const w of words) for (const m of index.get(w) || []) out.add(m);
+      return out;
+    }
+    function inPool(pr, ms, words) {
+      return [...ms].filter(m => pr.filter(m) && (!pr.rule.caps || [...words].some(w => m.caps.has(w))));
+    }
+    // "brooooo" is a stretch of "bro": same letters, some runs pulled out to 3+.
+    const runs = w => w.match(/(.)\1*/g);
+    function stretchOf(base, y) {
+      const a = runs(base), b = runs(y);
+      return a.length === b.length && a.every((r, i) => r[0] === b[i][0] && (r.length === b[i].length || (b[i].length >= 3 && b[i].length > r.length)));
+    }
+    const family = w => (bySquash.get(squash(w)) || []);
+    const baseOf = w => family(w).filter(y => y === w || stretchOf(y, w)).sort((a, b) => globalCounts.get(b) - globalCounts.get(a))[0] || w;
+    const withStretches = words => [...new Set(words.flatMap(x => family(x).filter(y => y === x || stretchOf(x, y))))];
+
+    // Every spelling we'd accept for one typed word, best guess first.
+    function readings(w, okWord) {
+      const out = [];
+      const known = base => withStretches([...forms(base)].filter(x => index.has(x))).filter(okWord);
+      const base = baseOf(w);
+      const exact = known(base);
+      if (exact.length) out.push({ label: base, words: exact, corrected: base !== w && !stretchOf(base, w) });
+      const stretched = family(w).filter(y => y !== base).sort((a, b) => globalCounts.get(b) - globalCounts.get(a));
+      for (const y of stretched) { const k = known(y); if (k.length) out.push({ label: y, words: k, corrected: true }); }
+      const tol = w.length >= 8 ? 2 : w.length >= 3 ? 1 : 0;
+      if (tol) {
+        const near = [];
+        for (const y of byFirst.get(w[0]) || []) {
+          if (Math.abs(y.length - w.length) > tol) continue;
+          const d = dist(w, y, tol);
+          if (d <= tol && d > 0) near.push([d, y]);
+        }
+        near.sort((a, b) => a[0] - b[0] || globalCounts.get(b[1]) - globalCounts.get(a[1]));
+        for (const [, y] of near.slice(0, 8)) { const k = known(y); if (k.length) out.push({ label: y, words: k, corrected: true }); }
       }
-      if (!pool.length) return { ok: false, why: 'Never texted. Try again.' };
-      const c = pool.length;
-      const tier = wordTier(c, pr.size);
-      return { ok: true, answer: seq.join(' '), seq, count: c, tier, example: pool[Math.floor(Math.random() * pool.length)] };
+      return out;
     }
 
-    function answerPerson(pr, p) {
-      const c = pr.counts.get(p) || 0;
-      if (!c) return { ok: false, why: `Not ${short(p)}.` };
-      const ex = pr.examples.get(p);
-      return { ok: true, answer: people[p], person: p, count: c, tier: tierFor(c, pr.counts.values()), example: ex[Math.floor(Math.random() * ex.length)] };
+    function matchSingle(pr, w, okWord) {
+      for (const rd of readings(w, okWord)) {
+        const hit = inPool(pr, messagesWith(rd.words), rd.words);
+        if (hit.length) return { msgs: hit, label: rd.label, words: rd.words, corrected: rd.corrected };
+      }
+      return null;
+    }
+
+    function matchPhrase(pr, seq) {
+      const sets = seq.map(t => { const r = readings(t, () => true)[0]; return r ? { label: r.label, words: new Set(r.words), corrected: r.corrected } : null; });
+      if (sets.some(s => !s)) return null;
+      const allWords = new Set(sets.flatMap(s => [...s.words]));
+      const label = sets.map(s => s.label).join(' ');
+      const corrected = sets.some(s => s.corrected);
+      const start = inPool(pr, messagesWith(sets[0].words), allWords);
+      const inOrder = start.filter(m => {
+        outer: for (let i = 0; i + sets.length <= m.tok.length; i++) {
+          for (let j = 0; j < sets.length; j++) if (!sets[j].words.has(m.tok[i + j])) continue outer;
+          return true;
+        }
+        return false;
+      });
+      if (inOrder.length) return { msgs: inOrder, label, words: allWords, corrected };
+      const anyOrder = start.filter(m => sets.every(s => m.tok.some(t => s.words.has(t))));
+      if (anyOrder.length) return { msgs: anyOrder, label, words: allWords, corrected };
+      return null;
+    }
+
+    function answerWord(pr, raw) {
+      let seq = tokens(raw);
+      if (!seq.length) return { ok: false, why: 'Type a word.' };
+      if (seq.length > 5) return { ok: false, why: 'Keep it to a word or short phrase.' };
+      const r = pr.rule;
+      if (r.letter && seq[0][0] !== r.letter) return { ok: false, why: `Has to start with ${r.letter.toUpperCase()}.` };
+      if ((r.minLen || r.caps) && seq.length > 1) return { ok: false, why: 'Just one word for this one.' };
+      if (r.minLen && seq[0].length < r.minLen - 1) return { ok: false, why: `Needs ${r.minLen}+ letters.` };
+      const okWord = w => (!r.letter || w[0] === r.letter) && (!r.minLen || w.length >= r.minLen);
+      let hit = seq.length === 1 ? matchSingle(pr, seq[0], okWord) : matchPhrase(pr, seq);
+      if (!hit && seq.length > 1) {
+        const core = seq.filter(t => !STOP.has(t));
+        if (core.length && core.length < seq.length) hit = core.length === 1 ? matchSingle(pr, core[0], okWord) : matchPhrase(pr, core);
+      }
+      if (hit && r.both) {
+        const [A, B] = r.both;
+        if (!hit.msgs.some(m => m.f === A) || !hit.msgs.some(m => m.f === B)) return { ok: false, why: 'Only one of them has said that.' };
+      }
+      if (!hit) return { ok: false, why: 'Never texted. Try again.' };
+      const c = hit.msgs.length;
+      return { ok: true, answer: hit.label, corrected: hit.corrected, words: [...hit.words], count: c, tier: wordTier(c, pr.size), example: hit.msgs[Math.floor(Math.random() * c)] };
     }
 
     function summary(pr) {
       const entries = [...pr.counts.entries()].sort((a, b) => b[1] - a[1]);
-      if (pr.kind === 'person') return { common: entries.slice(0, 3).map(([p, c]) => ({ label: short(p), c })), rare: entries.slice(3).slice(-3).reverse().map(([p, c]) => ({ label: short(p), c })) };
       const interesting = entries.filter(([w]) => !STOP.has(w) && !/^\d+$/.test(w) && w.length >= 2);
       const singles = interesting.filter(([w, c]) => c === 1 && w.length >= 4);
       const r = rng(pr.id);
@@ -221,25 +267,19 @@
     }
 
     // ---- prompt sets ----
-    const family = id => id.split(':')[0];
+    const familyOf = id => id.split(':')[0];
+    const families = [...new Set(all.map(p => familyOf(p.id)))];
     function daily(dateKey) {
       const r = rng('only-krill:' + dateKey);
-      const words = shuffle(r, all.filter(p => p.kind === 'word'));
-      const persons = shuffle(r, all.filter(p => p.kind === 'person'));
-      const chosen = [], used = new Set();
-      const take = (list, n) => { for (const p of list) { if (n <= 0) break; if (used.has(family(p.id))) continue; used.add(family(p.id)); chosen.push(p); n--; } };
-      take(words, 4);
-      take(persons, 3);
-      return shuffle(r, chosen);
+      return shuffle(r, families).slice(0, 7).map(f => pick(r, all.filter(p => familyOf(p.id) === f)));
     }
-    const families = [...new Set(all.map(p => family(p.id)))];
     function randomPrompt(lastIds) {
       let p;
-      do { const f = pick(Math.random, families); p = pick(Math.random, all.filter(q => family(q.id) === f)); } while (lastIds.includes(p.id));
+      do { const f = pick(Math.random, families); p = pick(Math.random, all.filter(q => familyOf(q.id) === f)); } while (lastIds.includes(p.id));
       return p;
     }
 
-    return { people, major, short, msgs, prompts: all, daily, randomPrompt, answerWord, answerPerson, summary, first, tierFor, wordTier };
+    return { people, msgs, prompts: all, daily, randomPrompt, answerWord, summary, wordTier };
   }
 
   root.OnlyKrill = { build, TIERS, STOP };

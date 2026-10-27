@@ -104,10 +104,6 @@
   }
   .answer-row input:focus { border-color: var(--cyan); }
   .answer-row input::placeholder { color: #4d6680; }
-  .people { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 12px; }
-  .chip { font: inherit; font-size: 20px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink); background: rgba(14, 24, 48, 0.94); border: 2px solid #2b6d84; padding: 8px 4px; cursor: pointer; border-radius: 0; }
-  .chip:hover { border-color: var(--cyan); }
-  .chip:disabled { opacity: 0.3; text-decoration: line-through; cursor: default; }
   .skip { margin-top: 10px; text-align: center; }
   .linkish { font: inherit; font-size: 16px; letter-spacing: 0.14em; text-transform: uppercase; background: none; border: 0; color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
 
@@ -209,7 +205,6 @@
     </div>
   </div>
   <div class="wrap controls">
-    <div class="people" id="people"></div>
     <form class="answer-row" id="word-form" autocomplete="off">
       <div class="dial" id="dial">
         <svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="24" fill="rgba(7,13,28,0.9)" stroke="#1d3350" stroke-width="4"/><circle id="dial-arc" cx="28" cy="28" r="24" fill="none" stroke="#48d8f5" stroke-width="4" stroke-dasharray="150.8" stroke-dashoffset="0"/></svg>
@@ -251,7 +246,7 @@
 <div class="sheet" id="sheet">
   <div class="panel">
     <h2>HOW TO PLAY</h2>
-    <p>Every answer has to be something that really happened in Only Friends. The less it shows up in the chat, the deeper your krill sinks. Each point is 10 meters.</p>
+    <p>Type a word or short phrase that really got texted in Only Friends. Typos, stretched letters, and other forms of a word all count. The less it shows up in the chat, the deeper your krill sinks. Each point is 10 meters.</p>
     <div class="tiers" id="tiers"></div>
     <button class="btn" style="width:100%" id="sheet-close">Got it</button>
   </div>
@@ -649,15 +644,10 @@ function ask() {
   $('q-label').textContent = S.mode === 'daily' ? `Prompt ${S.n + 1} of ${S.prompts.length}` : 'Free dive';
   $('prompt').innerHTML = p.text;
   $('why').textContent = '';
-  const isWord = p.kind === 'word';
-  $('word-in').style.display = isWord ? '' : 'none';
-  $('word-form').querySelector('button').style.display = isWord ? '' : 'none';
-  $('people').style.display = isWord ? 'none' : 'grid';
   $('skip').textContent = S.mode === 'daily' ? 'Give up on this one' : 'Skip · costs 5s of air';
-  if (isWord) $('word-in').value = '';
-  else $('people').innerHTML = G.people.slice(0, G.major).map((n, i) => `<button class="chip" data-p="${i}">${esc(G.short(i))}</button>`).join('');
+  $('word-in').value = '';
   show('play');
-  if (isWord) setTimeout(() => $('word-in').focus(), 60);
+  setTimeout(() => $('word-in').focus(), 60);
   startClock();
 }
 
@@ -692,7 +682,7 @@ function startClock() {
 
 function reject(why) {
   $('why').textContent = why;
-  const el = S.cur.kind === 'word' ? $('word-form') : $('people');
+  const el = $('word-form');
   el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
   if (S.mode === 'free') { S.air -= 3; paintDial(S.air, 60); }
 }
@@ -704,13 +694,6 @@ $('word-form').onsubmit = e => {
   if (!raw.trim()) return;
   const res = G.answerWord(S.cur, raw);
   if (!res.ok) { reject(res.why); $('word-in').select(); return; }
-  finish(res);
-};
-$('people').onclick = e => {
-  const b = e.target.closest('.chip');
-  if (!b || S.locked) return;
-  const res = G.answerPerson(S.cur, +b.dataset.p);
-  if (!res.ok) { b.disabled = true; reject(res.why); return; }
   finish(res);
 };
 $('skip').onclick = () => {
@@ -730,28 +713,29 @@ function finish(res, outOfAir) {
   S.results.push({ q: plain(S.cur.text), a: res ? res.answer : null, tier: res ? res.tier : -1, pts });
   S.outOfAir = !!outOfAir;
   if (res) {
-    const tag = S.cur.kind === 'word' ? `“${res.answer.toUpperCase()}” ▼` : `${G.short(res.person).toUpperCase()} ▼`;
-    Scene.mark(S.depth, `${TIERS[res.tier].name.toUpperCase()} · ${pts}`, TIER_HEX[res.tier], tag);
+    Scene.mark(S.depth, `${TIERS[res.tier].name.toUpperCase()} · ${pts}`, TIER_HEX[res.tier], `“${res.answer.toUpperCase()}” ▼`);
   }
   Scene.sinkTo(S.depth);
   renderReveal(res);
 }
 
-function highlight(text, seq) {
-  if (!seq) return esc(text);
-  const word = w => w.split('').map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join("['’‘]?");
-  const parts = seq.map((w, i) => i === seq.length - 1 ? `${word(w.replace(/(ies|es|s)$/, ''))}[a-z]*` : word(w));
-  const re = new RegExp(`(^|[^a-z0-9])(${parts.join('[^a-z0-9]+')})(?![a-z0-9])`, 'i');
-  const m = re.exec(text);
-  if (!m) return esc(text);
-  const start = m.index + m[1].length, end = start + m[2].length;
-  return esc(text.slice(0, start)) + '<mark>' + esc(text.slice(start, end)) + '</mark>' + esc(text.slice(end));
+// Mark every word in the message that counted toward the answer.
+function highlight(text, words) {
+  const set = new Set(words);
+  let out = '', last = 0;
+  for (const m of text.matchAll(/[A-Za-z0-9’'‘]+/g)) {
+    if (!set.has(m[0].toLowerCase().replace(/[’'‘]/g, ''))) continue;
+    out += esc(text.slice(last, m.index)) + '<mark>' + esc(m[0]) + '</mark>';
+    last = m.index + m[0].length;
+  }
+  return out + esc(text.slice(last));
 }
 
 function renderReveal(res) {
   const p = S.cur;
   renderHud();
-  $('r-label').textContent = res ? (res.count === 1 ? 'Only once in the chat' : `${fmt(res.count)} times in the chat`) : (S.outOfAir ? 'Out of air' : 'No answer');
+  const times = res && (res.count === 1 ? 'only once in the chat' : `${fmt(res.count)} times in the chat`);
+  $('r-label').textContent = res ? (res.corrected ? `Read as “${res.answer}” · ${times}` : times) : (S.outOfAir ? 'Out of air' : 'No answer');
   $('r-tier').textContent = res ? TIERS[res.tier].name : (S.outOfAir ? 'Surfaced' : "Time's up");
   $('r-tier').style.color = res ? TIER_HEX[res.tier] : 'var(--muted)';
   $('r-gain').textContent = res ? `+${fmt(TIERS[res.tier].pts * 10)}m` : '+0m';
@@ -759,12 +743,11 @@ function renderReveal(res) {
   $('r-said').style.display = ex ? 'block' : 'none';
   if (ex) {
     const text = ex.x || '[photo]';
-    $('r-said').innerHTML = `<div class="who"><span>${esc(G.people[ex.f])}</span><span>${dateStr(ex.t)}</span></div><div class="msg">${p.kind === 'word' ? highlight(text, res.seq) : esc(text)}</div>`;
+    $('r-said').innerHTML = `<div class="who"><span>${esc(G.people[ex.f])}</span><span>${dateStr(ex.t)}</span></div><div class="msg">${highlight(text, res.words)}</div>`;
   }
   const sum = G.summary(p);
   const li = arr => arr.map(e => `<li>${esc(e.label)}<span>${fmt(e.c)}</span></li>`).join('') || '<li><span>none</span></li>';
   $('r-common').innerHTML = li(sum.common);
-  $('r-rare-label').textContent = p.kind === 'word' ? 'Said once' : 'Rarest';
   $('r-rare').innerHTML = li(sum.rare);
   const last = S.mode === 'daily' ? S.n === S.prompts.length - 1 : S.outOfAir;
   $('r-next').textContent = last ? 'See results' : 'Next ▼';

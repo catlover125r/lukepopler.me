@@ -1,0 +1,865 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b1528">
+<title>Only Krill</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #0e1830;
+    --navy-2: #15233f;
+    --edge: #050a14;
+    --ink: #e8f3fa;
+    --muted: #8ea6c0;
+    --cyan: #48d8f5;
+    --pink: #ff5c8a;
+    --pink-dk: #b8325c;
+    --notch: polygon(0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0, calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px));
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body { font-family: 'VT323', ui-monospace, monospace; color: var(--ink); background: #070d1c; -webkit-font-smoothing: none; font-size: 20px; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; }
+  #scene { image-rendering: pixelated; image-rendering: crisp-edges; }
+  #overlay { pointer-events: none; }
+  .scan {
+    position: fixed; inset: 0; pointer-events: none; z-index: 50;
+    background:
+      repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.09) 0 1px, transparent 1px 3px),
+      radial-gradient(130% 100% at 50% 50%, transparent 60%, rgba(0, 0, 0, 0.35));
+  }
+
+  .screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; padding: max(12px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom)); z-index: 10; pointer-events: none; }
+  .screen.on { display: flex; }
+  .screen > * { pointer-events: auto; }
+  .wrap { width: 100%; max-width: 560px; }
+
+  .label { font-size: 15px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
+  .panel { background: rgba(14, 24, 48, 0.94); clip-path: var(--notch); padding: 14px 18px; }
+  .btn {
+    font: inherit; font-size: 22px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink);
+    background: var(--navy); border: 3px solid var(--cyan); box-shadow: 0 0 0 3px var(--edge), 0 0 18px rgba(72, 216, 245, 0.25);
+    padding: 12px 18px; cursor: pointer; border-radius: 0; min-height: 52px;
+  }
+  .btn:hover { background: var(--navy-2); }
+  .btn:active { transform: translateY(2px); }
+  .btn.small { white-space: nowrap; font-size: 16px; min-height: 40px; padding: 6px 12px; border-width: 2px; border-color: #2a3b5c; box-shadow: 0 0 0 2px var(--edge); color: var(--muted); }
+  .btn.pink { background: var(--pink-dk); border-color: var(--pink); box-shadow: 0 0 0 3px var(--edge); }
+  .btn.pink:hover { background: #c93a66; }
+
+  /* home */
+  #home { justify-content: space-between; }
+  .title-block { text-align: center; margin-top: 15vh; }
+  .logo {
+    font-family: 'Silkscreen', monospace; font-weight: 700; font-size: clamp(46px, 13vw, 104px); line-height: 1; letter-spacing: 0.04em;
+    color: #f4fbff; text-shadow: calc(-1 * clamp(2px, 0.4vw, 4px)) 0 var(--pink), clamp(2px, 0.4vw, 4px) 0 var(--cyan);
+  }
+  .sub { margin-top: 14px; font-size: clamp(18px, 4.6vw, 28px); letter-spacing: clamp(0.18em, 1.2vw, 0.45em); color: #2aa6c9; text-transform: uppercase; }
+  .tagline { margin-top: 10px; font-size: 19px; color: #50708c; letter-spacing: 0.08em; }
+  .home-bottom { display: grid; gap: 12px; padding-bottom: 8px; }
+  .home-bottom .btn { width: 100%; }
+  .home-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .home-row .label { font-size: 14px; }
+  .home-row .btns { display: flex; gap: 8px; }
+
+  /* hud */
+  .hud { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 8px; }
+  .hud .box { background: rgba(14, 24, 48, 0.92); clip-path: var(--notch); padding: 6px 12px 4px; min-width: 96px; }
+  .hud .box .label { font-size: 13px; }
+  .hud .box .v { font-size: 30px; line-height: 1; }
+  .hud .depth { justify-self: start; }
+  .hud .depth .v { color: var(--cyan); }
+  .hud .score { justify-self: end; text-align: right; }
+  .hud .score .v { color: var(--pink); }
+  .pips { display: flex; gap: 4px; justify-content: center; padding-top: 6px; }
+  .pips i { width: 14px; height: 14px; background: var(--navy); outline: 2px solid var(--edge); display: block; }
+  .pips i.cur { background: var(--pink); outline-color: #ffd0de; }
+  .pips-label:empty { display: none; }
+  .pips-label { background: rgba(14, 24, 48, 0.85); padding: 2px 8px; font-size: 13px; letter-spacing: 0.2em; color: var(--muted); text-align: center; margin-top: 6px; text-transform: uppercase; }
+
+  /* prompt */
+  .prompt-panel { margin-top: 14px; }
+  .prompt-panel .label { color: var(--pink); }
+  .prompt { font-size: clamp(28px, 7.4vw, 38px); line-height: 1.05; margin: 6px 0 4px; }
+  .prompt b { color: var(--cyan); font-weight: 400; }
+  .hint { font-size: 16px; color: var(--muted); letter-spacing: 0.08em; }
+  .why { min-height: 22px; color: var(--pink); font-size: 19px; margin-top: 2px; }
+  .shake { animation: shake 0.3s steps(4); }
+  @keyframes shake { 25% { transform: translateX(-6px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-4px); } }
+
+  .controls { margin-top: auto; }
+  .answer-row { display: flex; align-items: center; gap: 10px; }
+  .dial { width: 56px; height: 56px; flex: none; position: relative; }
+  .dial svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .dial span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 26px; color: var(--cyan); }
+  .dial.low span { color: var(--pink); }
+  .answer-row input {
+    flex: 1; min-width: 0; font: inherit; font-size: 24px; padding: 10px 12px; height: 52px; border-radius: 0;
+    background: rgba(7, 13, 28, 0.9); color: var(--ink); border: 2px solid #2b6d84; outline: none;
+  }
+  .answer-row input:focus { border-color: var(--cyan); }
+  .answer-row input::placeholder { color: #4d6680; }
+  .people { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .chip { font: inherit; font-size: 20px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink); background: rgba(14, 24, 48, 0.94); border: 2px solid #2b6d84; padding: 8px 4px; cursor: pointer; border-radius: 0; }
+  .chip:hover { border-color: var(--cyan); }
+  .chip:disabled { opacity: 0.3; text-decoration: line-through; cursor: default; }
+  .skip { margin-top: 10px; text-align: center; }
+  .linkish { font: inherit; font-size: 16px; letter-spacing: 0.14em; text-transform: uppercase; background: none; border: 0; color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+
+  /* reveal + end */
+  #reveal, #end { justify-content: flex-end; }
+  .card { max-height: 62vh; max-height: 62dvh; overflow-y: auto; }
+  .tier-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .tier-name { font-family: 'Silkscreen', monospace; font-weight: 700; font-size: clamp(26px, 7.5vw, 40px); line-height: 1.05; }
+  .gain { font-size: 28px; color: var(--cyan); white-space: nowrap; }
+  .said { margin-top: 10px; padding: 10px 12px; background: rgba(5, 10, 20, 0.6); border-left: 4px solid var(--pink); }
+  .said .who { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
+  .said .msg { font-size: 23px; line-height: 1.1; margin-top: 2px; overflow-wrap: anywhere; }
+  .said mark { background: var(--pink); color: #1a0710; padding: 0 2px; }
+  .lists { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 10px; }
+  .lists ul { list-style: none; margin-top: 2px; }
+  .lists li { display: flex; justify-content: space-between; gap: 8px; font-size: 21px; overflow-wrap: anywhere; }
+  .lists li span { color: var(--muted); }
+  .card-actions { margin-top: 12px; display: grid; gap: 8px; }
+  .card-actions.two { grid-template-columns: 1fr 1fr; }
+  .card-actions .btn { width: 100%; }
+
+  .big { font-size: clamp(64px, 20vw, 110px); line-height: 0.9; color: var(--cyan); text-shadow: -3px 0 var(--pink); }
+  .rank { font-size: 21px; color: var(--muted); margin-top: 4px; }
+  .rows { margin-top: 10px; display: grid; gap: 4px; }
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; padding: 6px 10px; background: rgba(5, 10, 20, 0.55); }
+  .row .q { grid-column: 1 / -1; font-size: 15px; color: var(--muted); }
+  .row .a { font-size: 22px; overflow-wrap: anywhere; }
+  .row .p { font-size: 20px; text-align: right; text-transform: uppercase; letter-spacing: 0.06em; }
+
+  .sheet { position: fixed; inset: 0; background: rgba(2, 5, 12, 0.75); display: none; align-items: center; justify-content: center; z-index: 60; padding: 16px; }
+  .sheet.on { display: flex; }
+  .sheet .panel { width: 100%; max-width: 460px; padding: 20px; }
+  .sheet h2 { font-family: 'Silkscreen', monospace; font-size: 24px; margin-bottom: 8px; color: var(--cyan); }
+  .sheet p { font-size: 20px; color: #b9cadb; line-height: 1.1; margin-bottom: 12px; }
+  .tiers { display: grid; gap: 4px; margin-bottom: 16px; }
+  .tiers div { display: flex; justify-content: space-between; padding: 4px 10px; background: rgba(5, 10, 20, 0.6); font-size: 21px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: var(--cyan); color: var(--edge); padding: 6px 14px; font-size: 20px; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0; pointer-events: none; z-index: 70; }
+  .toast.on { opacity: 1; }
+
+  /* lock */
+  #lock { justify-content: space-between; }
+  .lock-form { display: grid; gap: 10px; padding-bottom: 8px; }
+  .lock-form input {
+    font: inherit; font-size: 26px; letter-spacing: 0.2em; text-align: center; height: 56px; border-radius: 0;
+    background: rgba(7, 13, 28, 0.92); color: var(--ink); border: 3px solid #2b6d84; outline: none; width: 100%;
+  }
+  .lock-form input:focus { border-color: var(--cyan); }
+  .lock-form .why { text-align: center; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<canvas id="overlay"></canvas>
+<div class="scan"></div>
+
+<section class="screen" id="lock">
+  <div class="title-block">
+    <h1 class="logo">ONLY KRILL</h1>
+    <div class="sub">The Only Friends Dive</div>
+    <div class="tagline">members only</div>
+  </div>
+  <form class="wrap lock-form" id="lock-form" autocomplete="off">
+    <input id="lock-in" type="password" placeholder="password" aria-label="Password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go">
+    <button class="btn" type="submit" id="lock-go">▼ Unlock ▼</button>
+    <div class="why" id="lock-why" aria-live="polite"></div>
+  </form>
+</section>
+
+<section class="screen" id="home">
+  <div class="title-block">
+    <h1 class="logo">ONLY KRILL</h1>
+    <div class="sub">The Only Friends Dive</div>
+    <div class="tagline">7 prompts · 25 seconds · know the chat, sink deeper</div>
+  </div>
+  <div class="wrap home-bottom">
+    <button class="btn" id="go-daily">▼ Daily Dive ▼</button>
+    <div class="home-row">
+      <div class="label" id="home-note"></div>
+      <div class="btns">
+        <button class="btn small" id="how">How to play</button>
+        <button class="btn small" id="go-free">Free Dive ∞</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="play">
+  <div class="wrap">
+    <div class="hud">
+      <div class="box depth"><div class="label">Depth</div><div class="v" id="h-depth">0m</div></div>
+      <div><div class="pips" id="pips"></div><div class="pips-label" id="pips-label"></div></div>
+      <div class="box score"><div class="label">Score</div><div class="v" id="h-score">0</div></div>
+    </div>
+    <div class="panel prompt-panel">
+      <div class="label" id="q-label"></div>
+      <div class="prompt" id="prompt"></div>
+      <div class="hint">▼ the rarer, the deeper ▼</div>
+      <div class="why" id="why" aria-live="polite"></div>
+    </div>
+  </div>
+  <div class="wrap controls">
+    <div class="people" id="people"></div>
+    <form class="answer-row" id="word-form" autocomplete="off">
+      <div class="dial" id="dial">
+        <svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="24" fill="rgba(7,13,28,0.9)" stroke="#1d3350" stroke-width="4"/><circle id="dial-arc" cx="28" cy="28" r="24" fill="none" stroke="#48d8f5" stroke-width="4" stroke-dasharray="150.8" stroke-dashoffset="0"/></svg>
+        <span id="dial-n">25</span>
+      </div>
+      <input id="word-in" type="text" enterkeyhint="go" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="type one answer..." aria-label="Answer">
+      <button class="btn pink" type="submit">Dive</button>
+    </form>
+    <div class="skip"><button class="linkish" id="skip"></button></div>
+  </div>
+</section>
+
+<section class="screen" id="reveal">
+  <div class="wrap panel card">
+    <div class="label" id="r-label"></div>
+    <div class="tier-row"><div class="tier-name" id="r-tier"></div><div class="gain" id="r-gain"></div></div>
+    <div class="said" id="r-said"></div>
+    <div class="lists">
+      <div><div class="label">Most common</div><ul id="r-common"></ul></div>
+      <div><div class="label" id="r-rare-label">Said once</div><ul id="r-rare"></ul></div>
+    </div>
+    <div class="card-actions"><button class="btn" id="r-next">Next ▼</button></div>
+  </div>
+</section>
+
+<section class="screen" id="end">
+  <div class="wrap panel card">
+    <div class="label" id="e-label"></div>
+    <div class="big" id="e-depth"></div>
+    <div class="rank" id="e-rank"></div>
+    <div class="rows" id="e-rows"></div>
+    <div class="card-actions two">
+      <button class="btn small" id="e-home">Surface</button>
+      <button class="btn" id="e-share">Copy result</button>
+    </div>
+  </div>
+</section>
+
+<div class="sheet" id="sheet">
+  <div class="panel">
+    <h2>HOW TO PLAY</h2>
+    <p>Every answer has to be something that really happened in Only Friends. The less it shows up in the chat, the deeper your krill sinks. Each point is 10 meters.</p>
+    <div class="tiers" id="tiers"></div>
+    <button class="btn" style="width:100%" id="sheet-close">Got it</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="engine.js"></script>
+<script>
+const { TIERS } = OnlyKrill;
+let G = null;   // built after the chat data is loaded (and unlocked, when encrypted)
+const $ = id => document.getElementById(id);
+const QUESTION_TIME = 25;
+const MAX_DEPTH = 7000;
+const TIER_HEX = ['#9fbdb2', '#ffb38a', '#c9a7ff', '#5fd3f3', '#7ef0a6', '#ffd75e'];
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem('onlykrill:' + k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem('onlykrill:' + k, JSON.stringify(v)); } catch {} },
+};
+const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const fmt = n => n.toLocaleString('en-US');
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const plain = html => html.replace(/<[^>]+>/g, '');
+const dateStr = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+// ================= pixel scene =================
+const Scene = (() => {
+  const cv = $('scene'), ctx = cv.getContext('2d');
+  const ov = $('overlay'), octx = ov.getContext('2d');
+  const PX = 4;          // css px per art pixel
+  const K = 0.16;        // art px per meter
+  let W = 0, H = 0, DPR = 1;
+  const cam = { d: 0, f: 0.62, td: 0, tf: 0.62 };
+  const krill = { d: 0, from: 0, to: 0, t0: 0, dur: 0 };
+  let markers = [];
+  const bubbles = [];
+
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const rgb = c => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  function ramp(stops, v) {
+    if (v <= stops[0][0]) return stops[0][1];
+    for (let i = 1; i < stops.length; i++) if (v <= stops[i][0]) {
+      const [a, ca] = stops[i - 1], [b, cb] = stops[i];
+      return mix(ca, cb, (v - a) / (b - a));
+    }
+    return stops[stops.length - 1][1];
+  }
+  const WATER = [[0, hex('#2e78a6')], [250, hex('#1c5383')], [1200, hex('#0f2f58')], [3500, hex('#091833')], [7000, hex('#04080f')]];
+  const SKY = [[0, hex('#eef8fb')], [40, hex('#d3ecf5')], [110, hex('#97cde6')], [220, hex('#6fb4d8')]];
+
+  // sprites: '.' is transparent
+  const SPR = {
+    boat: { pal: { F: '#ff5c8a', m: '#16243c', c: '#16243c', w: '#86c9df', h: '#16243c', r: '#ff5c8a' }, rows: [
+      '.........FFFF...............',
+      '.........FFFFFF.............',
+      '.........FFFF...............',
+      '.........m..................',
+      '.........m..................',
+      '.........m..................',
+      '.....ccccccccccc............',
+      '.....cwwccwwccwwc...........',
+      '.....cwwccwwccwwc...........',
+      '.....ccccccccccccc..........',
+      'hhhhhhhhhhhhhhhhhhhhhhhhhhhh',
+      '.hrrrrrrrrrrrrrrrrrrrrrrrrh.',
+      '..hhhhhhhhhhhhhhhhhhhhhhhh..',
+      '...hhhhhhhhhhhhhhhhhhhhhh...',
+    ] },
+    krill: { pal: { a: '#ffc2d3', b: '#ff5c8a', d: '#d63a6b', e: '#1b0710', l: '#ff8db0' }, rows: [
+      'a.........',
+      '.a..a.....',
+      '..aa.bbb..',
+      '...bbbbbb.',
+      '..bbbbbebb',
+      '.bdbdbdbb.',
+      'bb.l.l.l..',
+    ] },
+    fish: { pal: { x: '#0a1a30' }, rows: [
+      '.xx..x',
+      'xxxxxx',
+      '.xx..x',
+    ] },
+    fish2: { pal: { x: '#0a1a30' }, rows: [
+      '..xxx...x',
+      '.xxxxxxxx',
+      'xxxxxxxxx',
+      '.xxxxxxxx',
+      '..xxx...x',
+    ] },
+    jelly: { pal: { j: '#c9a7ff', k: '#8e6fd1' }, rows: [
+      '.jjj.',
+      'jjjjj',
+      'k.k.k',
+      'k.k.k',
+      '.k.k.',
+    ] },
+    angler: { pal: { x: '#050c18', y: '#ffd75e', s: '#0c1a2e' }, rows: [
+      '.......y',
+      '......s.',
+      '..xxxs..',
+      '.xxxxxx.',
+      'xxxxxxxx',
+      'x.x.xxxx',
+      '.xxxxxx.',
+    ] },
+  };
+  function sprite(name, x, y, flip, alpha) {
+    const s = SPR[name];
+    if (alpha != null) ctx.globalAlpha = alpha;
+    s.rows.forEach((row, j) => {
+      for (let i = 0; i < row.length; i++) {
+        const ch = row[i];
+        if (ch === '.') continue;
+        ctx.fillStyle = s.pal[ch];
+        ctx.fillRect(Math.round(x + (flip ? row.length - 1 - i : i)), Math.round(y + j), 1, 1);
+      }
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  // world decorations (deterministic)
+  const r = (() => { let a = 7; return () => ((a = (a * 16807) % 2147483647) / 2147483647); })();
+  const clouds = Array.from({ length: 6 }, () => {
+    // union of a few pixel circles, flat bottom
+    const blobs = Array.from({ length: 3 + Math.floor(r() * 3) }, (_, i) => ({ x: i * (5 + r() * 4), y: 0, rad: 3 + r() * 5 }));
+    const w = Math.ceil(blobs[blobs.length - 1].x + 12), h = 11;
+    const px = [];
+    for (let j = 0; j < h; j++) for (let i = -10; i < w; i++) {
+      const yy = j - h + 1;
+      if (blobs.some(b => (i - b.x) ** 2 + yy ** 2 <= b.rad * b.rad)) px.push([i, j]);
+    }
+    return { x: r() * 260, h: 40 + r() * 110, px, hgt: h, speed: 0.6 + r() * 1.2 };
+  });
+  const fish = Array.from({ length: 34 }, () => {
+    const d = Math.pow(r(), 1.6) * 6800 + 30;
+    const kind = d > 3600 && r() < 0.35 ? 'angler' : d > 700 && d < 3200 && r() < 0.3 ? 'jelly' : r() < 0.25 ? 'fish2' : 'fish';
+    return { d, x: r() * 300, speed: (kind === 'jelly' ? 0.6 : 2 + r() * 5) * (r() < 0.5 ? -1 : 1), kind, school: kind === 'fish' && r() < 0.4 };
+  });
+  const snow = Array.from({ length: 70 }, () => ({ x: r(), y: r(), s: 0.2 + r() * 0.8 }));
+  const ZONES = [
+    [200, 'sunlight gives out around here'],
+    [500, 'you have read this week\'s messages'],
+    [1000, 'midnight zone. no light from here down'],
+    [2250, 'deepest a sperm whale has been tracked'],
+    [3000, 'you remember who left the chat'],
+    [3800, 'the titanic rests about this deep'],
+    [4000, 'abyssal zone'],
+    [5000, 'you remember what got unsent'],
+    [6000, 'hadal zone. trench country'],
+    [6900, 'colston loveland\'s master plan'],
+  ];
+
+  function resize() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = Math.ceil(innerWidth / PX); H = Math.ceil(innerHeight / PX);
+    cv.width = W; cv.height = H;
+    ov.width = Math.round(innerWidth * DPR); ov.height = Math.round(innerHeight * DPR);
+    ctx.imageSmoothingEnabled = false;
+  }
+  addEventListener('resize', resize);
+  resize();
+
+  const sy = m => cam.f * H + (m - cam.d) * K;     // art-px y of a depth
+
+  function draw(now) {
+    const t = now / 1000;
+    if (krill.dur) {
+      const p = Math.min(1, (now - krill.t0) / krill.dur), e = 1 - Math.pow(1 - p, 3);
+      krill.d = krill.from + (krill.to - krill.from) * e;
+      if (p < 1 && Math.random() < 0.5) bubbles.push({ x: W * 0.5 + (Math.random() * 6 - 3), d: krill.d, v: 0.4 + Math.random() * 0.6, life: 1 });
+      if (p >= 1) krill.dur = 0;
+    }
+    cam.td = krill.d;
+    const ease = REDUCED ? 1 : 0.09;
+    cam.d += (cam.td - cam.d) * ease;
+    cam.f += (cam.tf - cam.f) * ease;
+
+    const surf = sy(0);
+    // sky
+    const skyBottom = Math.min(H, Math.ceil(surf) + 3);
+    for (let y = 0; y < skyBottom; y++) {
+      const h = Math.floor((surf - y) / 6) * 6;
+      ctx.fillStyle = rgb(ramp(SKY, h));
+      ctx.fillRect(0, y, W, 1);
+    }
+    if (surf > 0) {
+      // sun
+      const sx = W * 0.82, syy = surf - 120;
+      for (let i = 4; i >= 0; i--) { ctx.fillStyle = `rgba(255, 214, 120, ${0.08 + (4 - i) * 0.05})`; ctx.fillRect(Math.round(sx - 6 - i * 3), Math.round(syy - 4 - i * 2), 12 + i * 6, 8 + i * 4); }
+      ctx.fillStyle = '#ffd36b'; ctx.fillRect(Math.round(sx - 5), Math.round(syy - 3), 10, 6); ctx.fillRect(Math.round(sx - 3), Math.round(syy - 5), 6, 10);
+      // clouds
+      for (const c of clouds) {
+        const x0 = Math.round(((c.x + t * c.speed) % (W + 80)) - 40), y0 = Math.round(surf - c.h);
+        for (const [i, j] of c.px) {
+          ctx.fillStyle = j >= c.hgt - 2 ? '#d3e6ee' : '#f7fcfe';
+          ctx.fillRect(x0 + i, y0 + j, 1, 1);
+        }
+      }
+    }
+    // water
+    for (let y = Math.max(0, Math.floor(surf) + 2); y < H; y++) {
+      const m = Math.floor((cam.d + (y - cam.f * H) / K) / 40) * 40;
+      ctx.fillStyle = rgb(ramp(WATER, Math.max(0, m)));
+      ctx.fillRect(0, y, W, 1);
+    }
+    if (surf > -6 && surf < H + 6) {
+      ctx.fillStyle = rgb(WATER[0][1]);
+      for (let x = 0; x < W; x++) {
+        const wy = Math.round(surf + Math.sin(x * 0.16 + t * 1.4) * 1.2 + Math.sin(x * 0.05 - t * 0.7));
+        ctx.fillRect(x, wy, 1, Math.ceil(surf) + 3 - wy);
+      }
+      ctx.fillStyle = '#b6e6ef';
+      for (let x = 0; x < W; x++) ctx.fillRect(x, Math.round(surf + Math.sin(x * 0.16 + t * 1.4) * 1.2 + Math.sin(x * 0.05 - t * 0.7)), 1, 1);
+      sprite('boat', Math.round(Math.min(W * 0.22, W * 0.5 - 44)), Math.round(surf - 12 + Math.sin(t * 1.4) * 0.6));
+    }
+    // marine snow
+    ctx.fillStyle = 'rgba(190, 225, 255, 0.28)';
+    for (const p of snow) {
+      const y = ((p.y * H - t * p.s * 2) % H + H) % H;
+      if (y > surf + 2) ctx.fillRect(Math.floor(p.x * W), Math.floor(y), 1, 1);
+    }
+    // creatures
+    for (const f of fish) {
+      const y = sy(f.d);
+      if (y < surf + 4 || y < -10 || y > H + 10) continue;
+      const span = W + 40, x = ((f.x + t * f.speed) % span + span) % span - 20;
+      const bob = f.kind === 'jelly' ? Math.sin(t + f.x) * 2 : 0;
+      if (f.school) for (let k = 0; k < 5; k++) sprite('fish', x + k * 9 * (f.speed > 0 ? -1 : 1), y + (k % 2) * 3, f.speed < 0, 0.75);
+      else sprite(f.kind, x, y + bob, f.speed < 0, f.kind === 'jelly' ? 0.7 : 0.85);
+      if (f.kind === 'angler') { ctx.fillStyle = 'rgba(255, 215, 94, 0.18)'; ctx.fillRect(Math.round(x + (f.speed < 0 ? -2 : 5)), Math.round(y - 2), 5, 5); }
+    }
+    // bubbles
+    for (let i = bubbles.length - 1; i >= 0; i--) {
+      const b = bubbles[i];
+      b.d -= b.v * 6; b.life -= 0.012;
+      const y = sy(b.d);
+      if (b.life <= 0 || y < sy(0)) { bubbles.splice(i, 1); continue; }
+      ctx.fillStyle = `rgba(200, 240, 255, ${b.life * 0.6})`;
+      ctx.fillRect(Math.round(b.x + Math.sin(b.d * 0.05) * 1.5), Math.round(y), 1, 1);
+    }
+    // krill with glow
+    const ky = sy(krill.d) - 4 + Math.sin(t * 2.2) * 0.8, kx = W * 0.5 - 5;
+    for (let i = 3; i >= 1; i--) { ctx.fillStyle = `rgba(255, 92, 138, ${0.07 * (4 - i)})`; ctx.fillRect(Math.round(kx - i * 2), Math.round(ky - i * 2), 10 + i * 4, 7 + i * 4); }
+    sprite('krill', kx, ky);
+
+    drawOverlay();
+    requestAnimationFrame(draw);
+  }
+
+  function drawOverlay() {
+    const cw = innerWidth, ch = innerHeight;
+    octx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    octx.clearRect(0, 0, cw, ch);
+    octx.textBaseline = 'middle';
+    const y = m => sy(m) * PX;
+    // ruler
+    const top = cam.d - (cam.f * H) / K, bottom = top + H / K;
+    octx.font = '14px VT323, monospace';
+    octx.textAlign = 'right';
+    for (let m = Math.max(0, Math.floor(top / 100) * 100); m <= Math.min(7500, bottom); m += 100) {
+      const yy = Math.round(y(m)) + 0.5, major = m % 500 === 0;
+      octx.strokeStyle = major ? 'rgba(160, 205, 235, 0.55)' : 'rgba(160, 205, 235, 0.25)';
+      octx.beginPath(); octx.moveTo(cw - (major ? 16 : 8), yy); octx.lineTo(cw, yy); octx.stroke();
+      if (major && m > 0) { octx.fillStyle = 'rgba(160, 205, 235, 0.5)'; octx.fillText(`-${m}m`, cw - 20, yy); }
+    }
+    // zone notes
+    octx.font = '15px VT323, monospace';
+    octx.textAlign = 'left';
+    const narrow = cw < 600;
+    for (const [m, text] of ZONES) {
+      const yy = y(m);
+      if (yy < 60 || yy > ch - 40 || markers.some(mk => Math.abs(y(mk.d) - yy) < 22)) continue;
+      octx.fillStyle = 'rgba(150, 190, 220, 0.42)';
+      octx.fillRect(narrow ? 10 : 40, Math.round(yy), 14, 1);
+      octx.fillText(text, narrow ? 28 : 60, yy);
+    }
+    // answer markers
+    const x0 = Math.max(12, cw / 2 - 260), x1 = Math.min(cw - 30, cw / 2 + 260);
+    for (const mk of markers) {
+      const yy = Math.round(y(mk.d)) + 0.5;
+      if (yy < -20 || yy > ch + 20) continue;
+      octx.strokeStyle = mk.color; octx.globalAlpha = mk.current ? 0.9 : 0.4;
+      octx.setLineDash([3, 4]);
+      octx.beginPath(); octx.moveTo(x0, yy); octx.lineTo(x1, yy); octx.stroke();
+      octx.setLineDash([]);
+      octx.font = (narrow ? '14px' : '16px') + ' VT323, monospace';
+      octx.textAlign = 'right'; octx.fillStyle = mk.color;
+      octx.fillText(mk.label, x1, yy - 9);
+      if (mk.current && mk.tag) {
+        octx.font = '24px VT323, monospace';
+        octx.textAlign = 'center';
+        const tw = octx.measureText(mk.tag).width + 20;
+        octx.fillStyle = 'rgba(14, 24, 48, 0.92)';
+        octx.fillRect(Math.round(cw / 2 - tw / 2), Math.round(yy + 14), Math.round(tw), 28);
+        octx.fillStyle = mk.color;
+        octx.fillText(mk.tag, cw / 2, yy + 29);
+      }
+      octx.globalAlpha = 1;
+    }
+  }
+
+  requestAnimationFrame(draw);
+  return {
+    view(f) { cam.tf = f; },
+    reset(d = 0) { krill.d = krill.from = krill.to = d; krill.dur = 0; markers = []; },
+    sinkTo(d) {
+      krill.from = krill.d; krill.to = d; krill.t0 = performance.now();
+      krill.dur = REDUCED ? 1 : Math.min(2600, 900 + Math.abs(d - krill.d) * 1.5);
+    },
+    mark(d, label, color, tag) { markers.forEach(m => m.current = false); markers.push({ d, label, color, tag, current: true }); },
+    unfocus() { markers.forEach(m => m.current = false); },
+  };
+})();
+
+// ================= UI =================
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  const narrow = innerWidth < 600;
+  Scene.view({ lock: 0.62, home: 0.62, play: narrow ? 0.4 : 0.36, reveal: narrow ? 0.3 : 0.36, end: 0.2 }[id]);
+}
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1600); }
+
+$('tiers').innerHTML = TIERS.map((t, i) => `<div><span style="color:${TIER_HEX[i]}">${t.name}</span><span>${t.pts}</span></div>`).join('');
+$('how').onclick = () => $('sheet').classList.add('on');
+$('sheet-close').onclick = () => $('sheet').classList.remove('on');
+$('sheet').onclick = e => { if (e.target.id === 'sheet') $('sheet').classList.remove('on'); };
+
+function renderHome() {
+  Scene.reset(0);
+  const done = store.get('daily:' + todayKey());
+  const best = store.get('free:best');
+  const bits = [];
+  if (done) bits.push(`Today ${fmt(done.depth)}m`);
+  if (best) bits.push(`Free best ${fmt(best)}m`);
+  $('home-note').textContent = bits.join(' · ') || `${fmt(G.msgs.length)} messages in the deep`;
+  $('go-daily').textContent = done ? '▼ Today\'s Results ▼' : '▼ Daily Dive ▼';
+  show('home');
+}
+
+let S = null;
+let timer = null;
+
+function startDaily() {
+  const key = todayKey();
+  const done = store.get('daily:' + key);
+  if (done) {
+    S = { mode: 'daily', key, results: done.results, depth: done.depth };
+    Scene.reset(0);
+    let d = 0;
+    done.results.forEach(r => { d += r.pts * 10; if (r.tier >= 0) Scene.mark(d, `${TIERS[r.tier].name.toUpperCase()} · ${r.pts}`, TIER_HEX[r.tier]); });
+    Scene.unfocus();
+    Scene.sinkTo(done.depth);
+    return renderEnd();
+  }
+  S = { mode: 'daily', key, prompts: G.daily(key), n: 0, depth: 0, results: [] };
+  Scene.reset(0);
+  ask();
+}
+
+function startFree() {
+  S = { mode: 'free', n: 0, depth: 0, results: [], air: 40, recent: [], prompts: [] };
+  Scene.reset(0);
+  ask();
+}
+
+function renderHud() {
+  $('h-depth').textContent = fmt(S.depth) + 'm';
+  $('h-score').textContent = fmt(S.depth / 10);
+  if (S.mode === 'daily') {
+    $('pips').innerHTML = S.prompts.map((_, i) => {
+      const r = S.results[i];
+      if (r) return `<i style="background:${r.tier >= 0 ? TIER_HEX[r.tier] : '#2a3b5c'}"></i>`;
+      return `<i class="${i === S.n ? 'cur' : ''}"></i>`;
+    }).join('');
+    $('pips-label').textContent = '';
+  } else {
+    $('pips').innerHTML = '';
+    $('pips-label').textContent = `${S.results.length} answered`;
+  }
+}
+
+function ask() {
+  if (S.mode === 'free') {
+    const p = G.randomPrompt(S.recent);
+    S.recent = [...S.recent, p.id].slice(-12);
+    S.prompts[S.n] = p;
+  }
+  const p = S.prompts[S.n];
+  S.cur = p;
+  S.locked = false;
+  Scene.unfocus();
+  renderHud();
+  $('q-label').textContent = S.mode === 'daily' ? `Prompt ${S.n + 1} of ${S.prompts.length}` : 'Free dive';
+  $('prompt').innerHTML = p.text;
+  $('why').textContent = '';
+  const isWord = p.kind === 'word';
+  $('word-in').style.display = isWord ? '' : 'none';
+  $('word-form').querySelector('button').style.display = isWord ? '' : 'none';
+  $('people').style.display = isWord ? 'none' : 'grid';
+  $('skip').textContent = S.mode === 'daily' ? 'Give up on this one' : 'Skip · costs 5s of air';
+  if (isWord) $('word-in').value = '';
+  else $('people').innerHTML = G.people.slice(0, G.major).map((n, i) => `<button class="chip" data-p="${i}">${esc(G.short(i))}</button>`).join('');
+  show('play');
+  if (isWord) setTimeout(() => $('word-in').focus(), 60);
+  startClock();
+}
+
+function paintDial(value, max) {
+  $('dial-n').textContent = Math.max(0, Math.ceil(value));
+  $('dial-arc').style.strokeDashoffset = 150.8 * (1 - Math.max(0, Math.min(1, value / max)));
+  const low = value < 6;
+  $('dial').classList.toggle('low', low);
+  $('dial-arc').style.stroke = low ? '#ff5c8a' : '#48d8f5';
+}
+
+function startClock() {
+  clearInterval(timer);
+  if (S.mode === 'daily') {
+    S.deadline = performance.now() + QUESTION_TIME * 1000;
+    timer = setInterval(() => {
+      const left = (S.deadline - performance.now()) / 1000;
+      paintDial(left, QUESTION_TIME);
+      if (left <= 0) finish(null);
+    }, 100);
+  } else {
+    let last = performance.now();
+    timer = setInterval(() => {
+      const now = performance.now();
+      S.air -= (now - last) / 1000;
+      last = now;
+      paintDial(S.air, 60);
+      if (S.air <= 0) { S.air = 0; finish(null, true); }
+    }, 100);
+  }
+}
+
+function reject(why) {
+  $('why').textContent = why;
+  const el = S.cur.kind === 'word' ? $('word-form') : $('people');
+  el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+  if (S.mode === 'free') { S.air -= 3; paintDial(S.air, 60); }
+}
+
+$('word-form').onsubmit = e => {
+  e.preventDefault();
+  if (S.locked) return;
+  const raw = $('word-in').value;
+  if (!raw.trim()) return;
+  const res = G.answerWord(S.cur, raw);
+  if (!res.ok) { reject(res.why); $('word-in').select(); return; }
+  finish(res);
+};
+$('people').onclick = e => {
+  const b = e.target.closest('.chip');
+  if (!b || S.locked) return;
+  const res = G.answerPerson(S.cur, +b.dataset.p);
+  if (!res.ok) { b.disabled = true; reject(res.why); return; }
+  finish(res);
+};
+$('skip').onclick = () => {
+  if (S.locked) return;
+  if (S.mode === 'free') { S.air -= 5; paintDial(S.air, 60); if (S.air <= 0) return finish(null, true); S.n++; return ask(); }
+  finish(null);
+};
+
+function finish(res, outOfAir) {
+  if (S.locked) return;
+  S.locked = true;
+  clearInterval(timer);
+  $('word-in').blur();
+  const pts = res ? TIERS[res.tier].pts : 0;
+  S.depth += pts * 10;
+  if (res && S.mode === 'free') S.air = Math.min(60, S.air + TIERS[res.tier].air);
+  S.results.push({ q: plain(S.cur.text), a: res ? res.answer : null, tier: res ? res.tier : -1, pts });
+  S.outOfAir = !!outOfAir;
+  if (res) {
+    const tag = S.cur.kind === 'word' ? `“${res.answer.toUpperCase()}” ▼` : `${G.short(res.person).toUpperCase()} ▼`;
+    Scene.mark(S.depth, `${TIERS[res.tier].name.toUpperCase()} · ${pts}`, TIER_HEX[res.tier], tag);
+  }
+  Scene.sinkTo(S.depth);
+  renderReveal(res);
+}
+
+function highlight(text, seq) {
+  if (!seq) return esc(text);
+  const word = w => w.split('').map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join("['’‘]?");
+  const parts = seq.map((w, i) => i === seq.length - 1 ? `${word(w.replace(/(ies|es|s)$/, ''))}[a-z]*` : word(w));
+  const re = new RegExp(`(^|[^a-z0-9])(${parts.join('[^a-z0-9]+')})(?![a-z0-9])`, 'i');
+  const m = re.exec(text);
+  if (!m) return esc(text);
+  const start = m.index + m[1].length, end = start + m[2].length;
+  return esc(text.slice(0, start)) + '<mark>' + esc(text.slice(start, end)) + '</mark>' + esc(text.slice(end));
+}
+
+function renderReveal(res) {
+  const p = S.cur;
+  renderHud();
+  $('r-label').textContent = res ? (res.count === 1 ? 'Only once in the chat' : `${fmt(res.count)} times in the chat`) : (S.outOfAir ? 'Out of air' : 'No answer');
+  $('r-tier').textContent = res ? TIERS[res.tier].name : (S.outOfAir ? 'Surfaced' : "Time's up");
+  $('r-tier').style.color = res ? TIER_HEX[res.tier] : 'var(--muted)';
+  $('r-gain').textContent = res ? `+${fmt(TIERS[res.tier].pts * 10)}m` : '+0m';
+  const ex = res && res.example;
+  $('r-said').style.display = ex ? 'block' : 'none';
+  if (ex) {
+    const text = ex.x || '[photo]';
+    $('r-said').innerHTML = `<div class="who"><span>${esc(G.people[ex.f])}</span><span>${dateStr(ex.t)}</span></div><div class="msg">${p.kind === 'word' ? highlight(text, res.seq) : esc(text)}</div>`;
+  }
+  const sum = G.summary(p);
+  const li = arr => arr.map(e => `<li>${esc(e.label)}<span>${fmt(e.c)}</span></li>`).join('') || '<li><span>none</span></li>';
+  $('r-common').innerHTML = li(sum.common);
+  $('r-rare-label').textContent = p.kind === 'word' ? 'Said once' : 'Rarest';
+  $('r-rare').innerHTML = li(sum.rare);
+  const last = S.mode === 'daily' ? S.n === S.prompts.length - 1 : S.outOfAir;
+  $('r-next').textContent = last ? 'See results' : 'Next ▼';
+  show('reveal');
+}
+
+$('r-next').onclick = () => {
+  const last = S.mode === 'daily' ? S.n === S.prompts.length - 1 : S.outOfAir;
+  if (last) return endGame();
+  S.n++;
+  ask();
+};
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && $('reveal').classList.contains('on')) { e.preventDefault(); $('r-next').click(); }
+});
+
+function endGame() {
+  if (S.mode === 'daily') store.set('daily:' + S.key, { depth: S.depth, results: S.results });
+  else if (S.depth > (store.get('free:best') || 0)) { store.set('free:best', S.depth); S.newBest = true; }
+  Scene.unfocus();
+  renderEnd();
+}
+
+function rankFor(depth, max) {
+  const r = depth / max;
+  if (r >= 0.85) return 'Hadal zone. You live in this chat.';
+  if (r >= 0.6) return 'Abyssal. You read every message.';
+  if (r >= 0.4) return 'Midnight zone. Solid.';
+  if (r >= 0.2) return 'Twilight zone. Check the chat more.';
+  return 'Still in the shallows.';
+}
+
+function renderEnd() {
+  const daily = S.mode === 'daily';
+  $('e-label').textContent = daily ? 'Daily dive · ' + new Date(S.key + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : (S.newBest ? 'Free dive · new best' : 'Free dive');
+  $('e-depth').textContent = fmt(S.depth) + 'm';
+  $('e-rank').textContent = daily ? rankFor(S.depth, MAX_DEPTH) : `${S.results.filter(r => r.tier >= 0).length} answers before you ran out of air.`;
+  $('e-rows').innerHTML = S.results.map(r => `
+    <div class="row">
+      <div class="q">${esc(r.q)}</div>
+      <div class="a">${r.a ? esc(r.a) : '<span style="color:var(--muted)">no answer</span>'}</div>
+      <div class="p" style="color:${r.tier >= 0 ? TIER_HEX[r.tier] : 'var(--muted)'}">${r.tier >= 0 ? TIERS[r.tier].name : '0'}</div>
+    </div>`).join('');
+  show('end');
+}
+
+$('e-home').onclick = renderHome;
+$('e-share').onclick = async () => {
+  const blocks = S.results.map(r => r.tier < 0 ? '0' : String(TIERS[r.tier].pts)).join(' · ');
+  const head = S.mode === 'daily' ? `Only Krill ${S.key}` : 'Only Krill Free Dive';
+  const text = `${head}\n${fmt(S.depth)}m\n${blocks}`;
+  try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Copy failed'); }
+};
+$('go-daily').onclick = startDaily;
+$('go-free').onclick = startFree;
+
+// ---- data / unlock ----
+// Locally data.js sets window.OF_DATA. The deploy ships only chat.bin, encrypted by tools/encrypt.mjs.
+const PBKDF2_ITER = 600000;
+async function unlock(password) {
+  const buf = new Uint8Array(await (await fetch('chat.bin', { cache: 'force-cache' })).arrayBuffer());
+  const salt = buf.slice(0, 16), iv = buf.slice(16, 28), ct = buf.slice(28);
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password.trim().toLowerCase()), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: PBKDF2_ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const gz = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);   // throws on a wrong password
+  const json = await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  return JSON.parse(json);
+}
+function boot(data) {
+  G = OnlyKrill.build(data);
+  renderHome();
+}
+$('lock-form').onsubmit = async e => {
+  e.preventDefault();
+  const pw = $('lock-in').value;
+  if (!pw.trim()) return;
+  $('lock-go').disabled = true;
+  $('lock-why').textContent = 'Diving...';
+  try {
+    const data = await unlock(pw);
+    store.set('pw', pw);
+    boot(data);
+  } catch {
+    $('lock-why').textContent = 'Wrong password.';
+    $('lock-in').select();
+  }
+  $('lock-go').disabled = false;
+};
+if (window.OF_DATA) boot(window.OF_DATA);
+else {
+  show('lock');
+  const saved = store.get('pw');
+  if (saved) unlock(saved).then(boot).catch(() => setTimeout(() => $('lock-in').focus(), 60));
+  else setTimeout(() => $('lock-in').focus(), 60);
+}
+</script>
+</body>
+</html>

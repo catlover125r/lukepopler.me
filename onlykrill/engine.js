@@ -159,7 +159,8 @@
     for (const p of players) {
       const nm = norm(firsts[p]);
       if (!['will', 'jay'].includes(nm) && firsts.slice(0, major).filter(n => n === firsts[p]).length === 1)
-        add(poolPrompt('named:' + p, `Name a word from a text that mentions <b>${firsts[p]}</b>.`, (index.get(nm) || []).filter(m => m.f !== p)));
+        add(poolPrompt('named:' + p, `Name a word from a text that mentions <b>${firsts[p]}</b>.`,
+          [...new Set([nm, ...((data.nicknames || {})[people[p]] || [])].flatMap(n => index.get(n) || []))].filter(m => m.f !== p)));
       add(poolPrompt('heartedBy:' + p, `Name a word from a text <b>${short(p)}</b> hearted.`, tapped('L', p).filter(m => m.f !== p)));
     }
 

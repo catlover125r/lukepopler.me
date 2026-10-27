@@ -161,6 +161,12 @@
       cursor: pointer;
     }
 
+    @media (max-width: 480px) {
+      .long {
+        display: none;
+      }
+    }
+
     @media (max-width: 939px) {
       .col-main {
         order: 2;
@@ -292,11 +298,11 @@
               <td class="num"><strong>${a.miles.toFixed(1)}</strong></td>
               <td class="num">${a.runs}</td>
               <td class="num">${pace(a.paceSec)}</td>
-              <td class="num">${a.longest ? a.longest.toFixed(1) : ''}</td>
+              <td class="num long">${a.longest ? a.longest.toFixed(1) : ''}</td>
             </tr>`;
           }).join('');
           $('board').innerHTML = `<table>
-            <tr><th></th><th>Name</th><th class="num">Miles</th><th class="num">Runs</th><th class="num">Pace</th><th class="num">Long</th></tr>
+            <tr><th></th><th>Name</th><th class="num">Miles</th><th class="num">Runs</th><th class="num">Pace</th><th class="num long">Long</th></tr>
             ${rows}</table>
             <p class="muted">Pace is average per mile. Weeks start Monday.</p>`;
         }

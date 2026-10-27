@@ -38,11 +38,11 @@
     if (w.length > 4 && w.endsWith('es')) add(w.slice(0, -2));
     if (w.length > 4 && w.endsWith('ies')) add(w.slice(0, -3) + 'y');
     if (w.length > 2 && w.endsWith('y')) add(w.slice(0, -1) + 'ies');
-    add(w + 'ing'); add(w + 'in'); add(w + 'ed'); add(w + 'd');
-    if (w.endsWith('e')) { add(w.slice(0, -1) + 'ing'); add(w.slice(0, -1) + 'in'); }
+    add(w + 'ing'); add(w + 'ed');
+    if (w.endsWith('e')) { if (w.length >= 4) add(w + 'd'); add(w.slice(0, -1) + 'ing'); add(w.slice(0, -1) + 'in'); }
     if (w.length > 5 && w.endsWith('ing')) { add(w.slice(0, -3)); add(w.slice(0, -3) + 'e'); add(w.slice(0, -1)); }
-    if (w.length > 4 && w.endsWith('in')) { add(w + 'g'); add(w.slice(0, -2)); }
-    if (w.length > 4 && w.endsWith('ed')) { add(w.slice(0, -2)); add(w.slice(0, -1)); }
+    if (w.length > 4 && w.endsWith('in')) add(w + 'g');
+    if (w.length > 5 && w.endsWith('ed')) { add(w.slice(0, -2)); add(w.slice(0, -1)); }
     return f;
   }
 
@@ -185,6 +185,22 @@
     const baseOf = w => family(w).filter(y => y === w || stretchOf(y, w)).sort((a, b) => globalCounts.get(b) - globalCounts.get(a))[0] || w;
     const withStretches = words => [...new Set(words.flatMap(x => family(x).filter(y => y === x || stretchOf(x, y))))];
 
+    // Only names get spelling correction: group members, nicknames, and any word that
+    // isn't regular English (places, teams, slang; tools/build.py decides). Regular words
+    // have to be typed the way they were texted, so "nerd" never turns into "need".
+    const members = new Set();
+    for (const n of people) for (const part of norm(n).split(/\s+/)) if (part.length >= 3) members.add(part);
+    for (const list of Object.values(data.nicknames || {})) for (const n of list) members.add(n);
+    const names = new Set([...(data.names || []), ...members]);
+    const isName = w => names.has(w);
+    // Is y a believable misspelling of the typed w? Strict for short words so "tuf" doesn't become "tus".
+    function typoOf(w, y) {
+      if (!isName(y)) return false;
+      const member = members.has(y);
+      if (w.length < (member ? 4 : 5)) return false;
+      return member || w[w.length - 1] === y[y.length - 1];
+    }
+
     // Every spelling we'd accept for one typed word, best guess first.
     function readings(w, okWord) {
       const out = [];
@@ -192,13 +208,13 @@
       const base = baseOf(w);
       const exact = known(base);
       if (exact.length) out.push({ label: base, words: exact, corrected: base !== w && !stretchOf(base, w) });
-      const stretched = family(w).filter(y => y !== base).sort((a, b) => globalCounts.get(b) - globalCounts.get(a));
+      const stretched = family(w).filter(y => y !== base && typoOf(w, y)).sort((a, b) => globalCounts.get(b) - globalCounts.get(a));
       for (const y of stretched) { const k = known(y); if (k.length) out.push({ label: y, words: k, corrected: true }); }
-      const tol = w.length >= 8 ? 2 : w.length >= 3 ? 1 : 0;
+      const tol = w.length >= 8 ? 2 : w.length >= 4 ? 1 : 0;
       if (tol) {
         const near = [];
         for (const y of byFirst.get(w[0]) || []) {
-          if (Math.abs(y.length - w.length) > tol) continue;
+          if (Math.abs(y.length - w.length) > tol || !typoOf(w, y)) continue;
           const d = dist(w, y, tol);
           if (d <= tol && d > 0) near.push([d, y]);
         }
@@ -280,7 +296,7 @@
       return p;
     }
 
-    return { people, msgs, prompts: all, daily, randomPrompt, answerWord, summary, wordTier };
+    return { people, msgs, prompts: all, daily, randomPrompt, answerWord, summary, wordTier, isName };
   }
 
   root.OnlyKrill = { build, TIERS, STOP };

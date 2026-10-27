@@ -182,7 +182,6 @@
       return a.length === b.length && a.every((r, i) => r[0] === b[i][0] && (r.length === b[i].length || (b[i].length >= 3 && b[i].length > r.length)));
     }
     const family = w => (bySquash.get(squash(w)) || []);
-    const baseOf = w => family(w).filter(y => y === w || stretchOf(y, w)).sort((a, b) => globalCounts.get(b) - globalCounts.get(a))[0] || w;
     const withStretches = words => [...new Set(words.flatMap(x => family(x).filter(y => y === x || stretchOf(x, y))))];
 
     // Only names get spelling correction: group members, nicknames, and any word that
@@ -201,15 +200,17 @@
       return member || w[w.length - 1] === y[y.length - 1];
     }
 
-    // Every spelling we'd accept for one typed word, best guess first.
+    // Every spelling we'd accept for one typed word, best guess first. Regular words
+    // must be spelled exactly as texted (case and apostrophes aside). Names also accept
+    // other forms ("lakers"), stretched letters ("kevinnn"), and small typos.
     function readings(w, okWord) {
       const out = [];
-      const known = base => withStretches([...forms(base)].filter(x => index.has(x))).filter(okWord);
-      const base = baseOf(w);
-      const exact = known(base);
-      if (exact.length) out.push({ label: base, words: exact, corrected: base !== w && !stretchOf(base, w) });
-      const stretched = family(w).filter(y => y !== base && typoOf(w, y)).sort((a, b) => globalCounts.get(b) - globalCounts.get(a));
-      for (const y of stretched) { const k = known(y); if (k.length) out.push({ label: y, words: k, corrected: true }); }
+      const nameForms = y => withStretches([...forms(y)].filter(x => index.has(x) && isName(x))).filter(okWord);
+      if (index.has(w) && okWord(w)) out.push({ label: w, words: isName(w) ? [...new Set([w, ...nameForms(w)])] : [w] });
+      const formOf = [...forms(w)].filter(x => x !== w && index.has(x) && isName(x) && okWord(x)).sort((a, b) => globalCounts.get(b) - globalCounts.get(a));
+      for (const y of formOf) out.push({ label: y, words: nameForms(y), corrected: true });
+      const stretched = family(w).filter(y => y !== w && typoOf(w, y)).sort((a, b) => globalCounts.get(b) - globalCounts.get(a));
+      for (const y of stretched) { const k = nameForms(y); if (k.length) out.push({ label: y, words: k, corrected: true }); }
       const tol = w.length >= 8 ? 2 : w.length >= 4 ? 1 : 0;
       if (tol) {
         const near = [];
@@ -219,7 +220,7 @@
           if (d <= tol && d > 0) near.push([d, y]);
         }
         near.sort((a, b) => a[0] - b[0] || globalCounts.get(b[1]) - globalCounts.get(a[1]));
-        for (const [, y] of near.slice(0, 8)) { const k = known(y); if (k.length) out.push({ label: y, words: k, corrected: true }); }
+        for (const [, y] of near.slice(0, 8)) { const k = nameForms(y); if (k.length) out.push({ label: y, words: k, corrected: true }); }
       }
       return out;
     }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0b1528">
-<title>Only Krill</title>
+<title>Only Messages</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet">
@@ -56,7 +56,7 @@
   #home { justify-content: space-between; }
   .title-block { text-align: center; margin-top: 15vh; }
   .logo {
-    font-family: 'Silkscreen', monospace; font-weight: 700; font-size: clamp(46px, 13vw, 104px); line-height: 1; letter-spacing: 0.04em;
+    font-family: 'Silkscreen', monospace; font-weight: 700; font-size: clamp(38px, 10.5vw, 96px); line-height: 1; letter-spacing: 0.04em;
     color: #f4fbff; text-shadow: calc(-1 * clamp(2px, 0.4vw, 4px)) 0 var(--purple), clamp(2px, 0.4vw, 4px) 0 var(--cyan);
   }
   .sub { margin-top: 14px; font-size: clamp(18px, 4.6vw, 28px); letter-spacing: clamp(0.18em, 1.2vw, 0.45em); color: #2aa6c9; text-transform: uppercase; }
@@ -161,7 +161,7 @@
 
 <section class="screen" id="lock">
   <div class="title-block">
-    <h1 class="logo">ONLY KRILL</h1>
+    <h1 class="logo">ONLY MESSAGES</h1>
     <div class="sub">The Only Friends Dive</div>
     <div class="tagline">members only</div>
   </div>
@@ -174,7 +174,7 @@
 
 <section class="screen" id="home">
   <div class="title-block">
-    <h1 class="logo">ONLY KRILL</h1>
+    <h1 class="logo">ONLY MESSAGES</h1>
     <div class="sub">The Only Friends Dive</div>
   </div>
   <div class="wrap home-bottom">
@@ -245,7 +245,7 @@
 <div class="sheet" id="sheet">
   <div class="panel">
     <h2>HOW TO PLAY</h2>
-    <p>Type a word or short phrase that really got texted in Only Friends. Typos, stretched letters, and other forms of a word all count. The less it shows up in the chat, the deeper your krill sinks. Each point is 10 meters.</p>
+    <p>Type a word or short phrase that really got texted in Only Friends. Typos, stretched letters, and other forms of a word all count. The less it shows up in the chat, the deeper your message sinks. Each point is 10 meters.</p>
     <div class="tiers" id="tiers"></div>
     <button class="btn" style="width:100%" id="sheet-close">Got it</button>
   </div>
@@ -280,7 +280,7 @@ const Scene = (() => {
   const K = 0.16;        // art px per meter
   let W = 0, H = 0, DPR = 1;
   const cam = { d: 0, f: 0.62, td: 0, tf: 0.62 };
-  const krill = { d: 0, from: 0, to: 0, t0: 0, dur: 0 };
+  const diver = { d: 0, from: 0, to: 0, t0: 0, dur: 0 };
   let markers = [];
   const bubbles = [];
 
@@ -316,14 +316,19 @@ const Scene = (() => {
       '..hhhhhhhhhhhhhhhhhhhhhhhh..',
       '...hhhhhhhhhhhhhhhhhhhhhh...',
     ] },
-    krill: { pal: { a: '#e3c2ff', b: '#b45cff', d: '#8a3ad6', e: '#12051c', l: '#cf96ff' }, rows: [
-      'a.........',
-      '.a..a.....',
-      '..aa.bbb..',
-      '...bbbbbb.',
-      '..bbbbbebb',
-      '.bdbdbdbb.',
-      'bb.l.l.l..',
+    // message bubble; the three typing dots are drawn on top so they can pulse
+    bubble: { pal: { o: '#16243c', W: '#f7fafc', s: '#d5dde8' }, rows: [
+      '..oooooooooooo..',
+      '.oWWWWWWWWWWWWo.',
+      'oWWWWWWWWWWWWWWo',
+      'oWWWWWWWWWWWWWWo',
+      'oWWWWWWWWWWWWWWo',
+      'oWWWWWWWWWWWWWWo',
+      'osWWWWWWWWWWWWso',
+      '.osssssssssssso.',
+      '.oWoooooooooooo.',
+      'oWo.............',
+      'oo..............',
     ] },
     fish: { pal: { x: '#0a1a30' }, rows: [
       '.xx..x',
@@ -414,13 +419,13 @@ const Scene = (() => {
 
   function draw(now) {
     const t = now / 1000;
-    if (krill.dur) {
-      const p = Math.min(1, (now - krill.t0) / krill.dur), e = 1 - Math.pow(1 - p, 3);
-      krill.d = krill.from + (krill.to - krill.from) * e;
-      if (p < 1 && Math.random() < 0.5) bubbles.push({ x: W * 0.5 + (Math.random() * 6 - 3), d: krill.d, v: 0.4 + Math.random() * 0.6, life: 1 });
-      if (p >= 1) krill.dur = 0;
+    if (diver.dur) {
+      const p = Math.min(1, (now - diver.t0) / diver.dur), e = 1 - Math.pow(1 - p, 3);
+      diver.d = diver.from + (diver.to - diver.from) * e;
+      if (p < 1 && Math.random() < 0.5) bubbles.push({ x: W * 0.5 + (Math.random() * 6 - 3), d: diver.d, v: 0.4 + Math.random() * 0.6, life: 1 });
+      if (p >= 1) diver.dur = 0;
     }
-    cam.td = krill.d;
+    cam.td = diver.d;
     const ease = REDUCED ? 1 : 0.09;
     cam.d += (cam.td - cam.d) * ease;
     cam.f += (cam.tf - cam.f) * ease;
@@ -488,10 +493,15 @@ const Scene = (() => {
       ctx.fillStyle = `rgba(200, 240, 255, ${b.life * 0.6})`;
       ctx.fillRect(Math.round(b.x + Math.sin(b.d * 0.05) * 1.5), Math.round(y), 1, 1);
     }
-    // krill with glow
-    const ky = sy(krill.d) - 4 + Math.sin(t * 2.2) * 0.8, kx = W * 0.5 - 5;
-    for (let i = 3; i >= 1; i--) { ctx.fillStyle = `rgba(180, 92, 255, ${0.07 * (4 - i)})`; ctx.fillRect(Math.round(kx - i * 2), Math.round(ky - i * 2), 10 + i * 4, 7 + i * 4); }
-    sprite('krill', kx, ky);
+    // the diver: a white message bubble with typing dots, glowing
+    const ky = Math.round(sy(diver.d) - 6 + Math.sin(t * 2.2) * 0.8), kx = Math.round(W * 0.5 - 8);
+    for (let i = 3; i >= 1; i--) { ctx.fillStyle = `rgba(235, 245, 255, ${0.06 * (4 - i)})`; ctx.fillRect(kx - i * 2, ky - i * 2, 16 + i * 4, 9 + i * 4); }
+    sprite('bubble', kx, ky);
+    for (let k = 0; k < 3; k++) {
+      const on = Math.floor(t * 3) % 4 === k;
+      ctx.fillStyle = on ? '#4c586b' : '#9aa6b8';
+      ctx.fillRect(kx + 4 + k * 3, ky + (on ? 3 : 4), 2, 2);
+    }
 
     drawOverlay();
     requestAnimationFrame(draw);
@@ -552,10 +562,10 @@ const Scene = (() => {
   requestAnimationFrame(draw);
   return {
     view(f) { cam.tf = f; },
-    reset(d = 0) { krill.d = krill.from = krill.to = d; krill.dur = 0; markers = []; },
+    reset(d = 0) { diver.d = diver.from = diver.to = d; diver.dur = 0; markers = []; },
     sinkTo(d) {
-      krill.from = krill.d; krill.to = d; krill.t0 = performance.now();
-      krill.dur = REDUCED ? 1 : Math.min(2600, 900 + Math.abs(d - krill.d) * 1.5);
+      diver.from = diver.d; diver.to = d; diver.t0 = performance.now();
+      diver.dur = REDUCED ? 1 : Math.min(2600, 900 + Math.abs(d - diver.d) * 1.5);
     },
     mark(d, label, color, tag) { markers.forEach(m => m.current = false); markers.push({ d, label, color, tag, current: true }); },
     unfocus() { markers.forEach(m => m.current = false); },
@@ -796,7 +806,7 @@ function renderEnd() {
 $('e-home').onclick = renderHome;
 $('e-share').onclick = async () => {
   const blocks = S.results.map(r => r.tier < 0 ? '0' : String(TIERS[r.tier].pts)).join(' · ');
-  const head = S.mode === 'daily' ? `Only Krill ${S.key}` : 'Only Krill Free Dive';
+  const head = S.mode === 'daily' ? `Only Messages ${S.key}` : 'Only Messages Free Dive';
   const text = `${head}\n${fmt(S.depth)}m\n${blocks}`;
   try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Copy failed'); }
 };

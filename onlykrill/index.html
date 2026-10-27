@@ -427,6 +427,7 @@ const Scene = (() => {
       if (p >= 1) diver.dur = 0;
     }
     cam.td = diver.d;
+    if (typeof cam.view === 'function') cam.tf = cam.view();
     const ease = REDUCED ? 1 : 0.09;
     cam.d += (cam.td - cam.d) * ease;
     cam.f += (cam.tf - cam.f) * ease;
@@ -562,7 +563,7 @@ const Scene = (() => {
 
   requestAnimationFrame(draw);
   return {
-    view(f) { cam.tf = f; },
+    view(f) { cam.view = f; if (typeof f === 'number') cam.tf = f; },   // f: screen fraction, or a function returning one
     reset(d = 0) { diver.d = diver.from = diver.to = d; diver.dur = 0; markers = []; },
     sinkTo(d) {
       diver.from = diver.d; diver.to = d; diver.t0 = performance.now();
@@ -577,7 +578,13 @@ const Scene = (() => {
 function show(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
   const narrow = innerWidth < 600;
-  Scene.view({ lock: 0.62, home: 0.62, play: narrow ? 0.4 : 0.36, reveal: narrow ? 0.3 : 0.36, end: 0.2 }[id]);
+  Scene.view({ lock: 0.62, home: 0.62, play: playView, reveal: narrow ? 0.3 : 0.36, end: 0.2 }[id]);
+}
+// While playing, keep the bubble centered in the open water between the prompt and the answer box, at any window height.
+function playView() {
+  const top = document.querySelector('#play .prompt-panel').getBoundingClientRect().bottom;
+  const bottom = document.querySelector('#play .controls').getBoundingClientRect().top;
+  return ((top + bottom) / 2 + 8) / innerHeight;   // +8: bubble art is drawn ~2 art px above its anchor
 }
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1600); }
 

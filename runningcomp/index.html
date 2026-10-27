@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Running Comp · Luke Popler</title>
+  <meta name="description" content="Team mileage leaderboard. Runs sync from COROS, Garmin, and Apple Watch through Apple Health.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    :root {
+      --orange: #fc4c02;
+      --orange-soft: #ffe3d6;
+    }
+
+    h1 {
+      margin-top: 0;
+    }
+
+    h1 span {
+      color: var(--orange);
+    }
+
+    hr.accent {
+      border-top: 2px solid var(--orange);
+    }
+
+    .periods a {
+      cursor: pointer;
+      text-decoration: none;
+      border-bottom: 1px solid #000;
+    }
+
+    .periods a.on {
+      color: var(--orange);
+      border-bottom: 2px solid var(--orange);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th {
+      text-align: left;
+      font-weight: normal;
+      font-size: 0.85em;
+      border-bottom: 1px solid #000;
+      padding: 0 8px 4px 0;
+    }
+
+    td {
+      padding: 8px 8px 8px 0;
+      border-bottom: 1px solid #ddd;
+      vertical-align: top;
+    }
+
+    th.num,
+    td.num {
+      text-align: right;
+    }
+
+    td.rank {
+      width: 1.6em;
+      color: #888;
+    }
+
+    tr.first td.rank {
+      color: var(--orange);
+      font-weight: bold;
+    }
+
+    tr.me td {
+      background: #fff6f1;
+    }
+
+    .bar {
+      height: 3px;
+      margin-top: 5px;
+      background: var(--orange);
+    }
+
+    .muted {
+      color: #666;
+      font-size: 0.9em;
+    }
+
+    .recent {
+      list-style: none;
+      padding: 0;
+    }
+
+    .recent li {
+      margin-bottom: 6px;
+    }
+
+    .recent .mi {
+      color: var(--orange);
+      font-weight: bold;
+    }
+
+    form p {
+      margin: 0 0 10px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85em;
+      margin-bottom: 2px;
+    }
+
+    input {
+      font: inherit;
+      padding: 4px 6px;
+      border: 1px solid #000;
+      border-radius: 0;
+      box-sizing: border-box;
+      width: 100%;
+      max-width: 260px;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      max-width: 260px;
+    }
+
+    .row input {
+      min-width: 0;
+    }
+
+    button {
+      font: inherit;
+      padding: 4px 14px;
+      background: var(--orange);
+      color: #fff;
+      border: 1px solid var(--orange);
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+    }
+
+    .msg {
+      color: var(--orange);
+      min-height: 1.2em;
+    }
+
+    .code {
+      font-family: Menlo, Consolas, monospace;
+      letter-spacing: 0.08em;
+      background: var(--orange-soft);
+      padding: 1px 5px;
+    }
+
+    a.small {
+      font-size: 0.85em;
+      cursor: pointer;
+    }
+
+    @media (max-width: 939px) {
+      .col-main {
+        order: 2;
+      }
+
+      .col-side {
+        order: 3;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <p class="nav nav-top"><a href="/">Home</a> · <a href="/running">Running heatmap</a></p>
+
+    <div class="col-main">
+      <h1>Running <span>Comp</span></h1>
+      <p>Team mileage leaderboard. Runs from COROS, Garmin, and Apple Watch sync in through Apple Health on your iPhone, and anyone can log runs by hand below.</p>
+
+      <h2>Leaderboard</h2>
+      <hr class="accent">
+      <p class="periods nav">
+        <a data-period="week" class="on">This week</a> · <a data-period="month">This month</a> · <a data-period="season">Season</a>
+      </p>
+      <div id="board"><p class="muted">Loading…</p></div>
+
+      <h2>Recent Runs</h2>
+      <hr>
+      <ul class="recent" id="recent"></ul>
+    </div>
+
+    <div class="col-side">
+      <div id="signed-out">
+        <h2>Join</h2>
+        <hr>
+        <p><strong>iPhone:</strong> install the RunningComp app, join with the team code, and allow Apple Health access. Your COROS, Garmin, or Apple Watch runs upload on their own after that, as long as your watch app shares workouts with Apple Health and Background App Refresh is on for RunningComp.</p>
+        <p><strong>Android or no app:</strong> join here and log your runs by hand.</p>
+        <form id="join-form">
+          <p><label for="first">First name</label><input id="first" autocomplete="given-name" required></p>
+          <p><label for="initial">Last initial</label><input id="initial" maxlength="1" required style="max-width: 60px"></p>
+          <p><label for="team">Team code</label><input id="team" autocomplete="off" required></p>
+          <p><button type="submit">Join</button></p>
+          <p class="msg" id="join-msg"></p>
+        </form>
+
+        <h2>Already Joined?</h2>
+        <hr>
+        <form id="login-form">
+          <p><label for="code">Your login code</label><input id="code" autocomplete="off" autocapitalize="characters" required></p>
+          <p><button type="submit">Sign in</button></p>
+          <p class="msg" id="login-msg"></p>
+        </form>
+      </div>
+
+      <div id="signed-in" hidden>
+        <h2>Log a Run</h2>
+        <hr>
+        <p class="muted">Signed in as <strong id="me-name"></strong>. Your login code is <span class="code" id="me-code"></span>. Save it to sign in on another device or in the app. <a class="small" id="sign-out">Sign out</a></p>
+        <form id="run-form">
+          <p><label for="date">Date</label><input id="date" type="date" required></p>
+          <p><label for="miles">Distance (miles)</label><input id="miles" type="number" step="0.01" min="0.25" max="62" required></p>
+          <p><label>Time (h : m : s)</label></p>
+          <div class="row">
+            <input id="h" type="number" min="0" max="12" placeholder="h" inputmode="numeric">
+            <input id="m" type="number" min="0" max="59" placeholder="m" inputmode="numeric" required>
+            <input id="s" type="number" min="0" max="59" placeholder="s" inputmode="numeric">
+          </div>
+          <p style="margin-top: 10px"><button type="submit">Add run</button></p>
+          <p class="msg" id="run-msg"></p>
+        </form>
+
+        <h2>Your Runs</h2>
+        <hr>
+        <ul class="recent" id="my-runs"></ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = '/api/runningcomp/';
+    const MILE = 1609.344;
+    let period = 'week';
+    let code = null;
+    let myName = null;
+    try { code = localStorage.getItem('rc-code'); } catch (e) {}
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    function pace(sec) {
+      if (!sec) return '';
+      return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    }
+
+    function day(iso) {
+      return new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    }
+
+    async function api(op, opts = {}) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (code) headers.Authorization = `Bearer ${code}`;
+      const r = await fetch(`${API}?op=${op}${opts.query || ''}`, {
+        method: opts.body ? 'POST' : 'GET',
+        headers,
+        body: opts.body ? JSON.stringify(opts.body) : undefined,
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || 'Something went wrong.');
+      return data;
+    }
+
+    async function loadBoard() {
+      try {
+        const data = await api('board', { query: `&period=${period}` });
+        const top = data.athletes[0] ? data.athletes[0].miles : 0;
+        if (!data.athletes.length) {
+          $('board').innerHTML = '<p class="muted">Nobody has joined yet.</p>';
+        } else {
+          let rank = 0;
+          let last = null;
+          const rows = data.athletes.map((a, i) => {
+            if (a.miles !== last) rank = i + 1;
+            last = a.miles;
+            const width = top ? Math.max(0, (a.miles / top) * 100) : 0;
+            const cls = [rank === 1 && a.miles > 0 ? 'first' : '', a.name === myName ? 'me' : ''].join(' ');
+            return `<tr class="${cls}">
+              <td class="rank">${a.miles > 0 ? rank : ''}</td>
+              <td>${esc(a.name)}<div class="bar" style="width:${width}%"></div></td>
+              <td class="num"><strong>${a.miles.toFixed(1)}</strong></td>
+              <td class="num">${a.runs}</td>
+              <td class="num">${pace(a.paceSec)}</td>
+              <td class="num">${a.longest ? a.longest.toFixed(1) : ''}</td>
+            </tr>`;
+          }).join('');
+          $('board').innerHTML = `<table>
+            <tr><th></th><th>Name</th><th class="num">Miles</th><th class="num">Runs</th><th class="num">Pace</th><th class="num">Long</th></tr>
+            ${rows}</table>
+            <p class="muted">Pace is average per mile. Weeks start Monday.</p>`;
+        }
+        $('recent').innerHTML = data.recent.length
+          ? data.recent.map((r) => `<li>${esc(r.name)} ran <span class="mi">${r.miles.toFixed(1)} mi</span> at ${pace(Math.round(r.seconds / r.miles))}/mi · <span class="muted">${day(r.start)}</span></li>`).join('')
+          : '<li class="muted">No runs yet.</li>';
+      } catch (e) {
+        $('board').innerHTML = `<p class="msg">${esc(e.message)}</p>`;
+      }
+    }
+
+    async function loadMe() {
+      if (!code) {
+        $('signed-out').hidden = false;
+        $('signed-in').hidden = true;
+        return;
+      }
+      try {
+        const me = await api('me');
+        myName = me.name;
+        $('me-name').textContent = me.name;
+        $('me-code').textContent = code;
+        $('signed-out').hidden = true;
+        $('signed-in').hidden = false;
+        $('my-runs').innerHTML = me.runs.length
+          ? me.runs.map((r) => `<li><span class="mi">${(r.meters / MILE).toFixed(2)} mi</span> · ${day(r.start)} · <span class="muted">${esc(r.source)}</span> · <a class="small" data-del="${esc(r.id)}">delete</a></li>`).join('')
+          : '<li class="muted">No runs yet.</li>';
+      } catch (e) {
+        setCode(null);
+        $('login-msg').textContent = e.message;
+        loadMe();
+      }
+    }
+
+    function setCode(c) {
+      code = c;
+      try { c ? localStorage.setItem('rc-code', c) : localStorage.removeItem('rc-code'); } catch (e) {}
+    }
+
+    document.querySelectorAll('.periods a').forEach((a) => a.addEventListener('click', () => {
+      document.querySelectorAll('.periods a').forEach((x) => x.classList.toggle('on', x === a));
+      period = a.dataset.period;
+      loadBoard();
+    }));
+
+    $('join-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('join-msg').textContent = '';
+      try {
+        const r = await api('join', { body: { first: $('first').value, initial: $('initial').value, team: $('team').value } });
+        setCode(r.token);
+        await loadMe();
+        loadBoard();
+      } catch (err) {
+        $('join-msg').textContent = err.message;
+      }
+    });
+
+    $('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('login-msg').textContent = '';
+      setCode($('code').value.trim().toUpperCase());
+      await loadMe();
+      loadBoard();
+    });
+
+    $('sign-out').addEventListener('click', () => {
+      setCode(null);
+      myName = null;
+      loadMe();
+      loadBoard();
+    });
+
+    $('run-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('run-msg').textContent = '';
+      const seconds = (+$('h').value || 0) * 3600 + (+$('m').value || 0) * 60 + (+$('s').value || 0);
+      const meters = +$('miles').value * MILE;
+      // Noon local time, so the run lands on the chosen day in any time zone math.
+      const start = new Date(`${$('date').value}T12:00:00`).toISOString();
+      try {
+        const r = await api('runs', { body: { runs: [{ id: `web-${crypto.randomUUID()}`, start, meters, seconds, source: 'Manual' }] } });
+        if (!r.added) throw new Error('That run was not added. Check the distance and time, or it may duplicate a run you already have.');
+        e.target.reset();
+        $('date').valueAsDate = new Date();
+        loadMe();
+        loadBoard();
+      } catch (err) {
+        $('run-msg').textContent = err.message;
+      }
+    });
+
+    $('my-runs').addEventListener('click', async (e) => {
+      const id = e.target.dataset.del;
+      if (!id) return;
+      await api('delete', { body: { id } });
+      loadMe();
+      loadBoard();
+    });
+
+    $('date').value = new Date().toLocaleDateString('en-CA');
+    loadMe().then(loadBoard);
+  </script>
+</body>
+</html>

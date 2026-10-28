@@ -97,6 +97,8 @@
 
     .expand::before {
       content: "▾";
+      font-size: 24px;
+      line-height: 26px;
       transition: transform 0.15s;
     }
 
@@ -352,6 +354,12 @@
         </p>
         <div id="board"><p class="muted">Loading…</p></div>
       </div>
+      <div id="my-runs-wrap" hidden>
+        <h2>Your Runs This Week <a class="small" id="edit-runs">edit</a></h2>
+        <hr>
+        <ul class="recent" id="my-runs"></ul>
+        <p><a class="small" id="toggle-older"></a></p>
+      </div>
       <p class="muted" id="board-locked">Only people in the group can see the leaderboard. Join or sign in to see it.</p>
     </div>
 
@@ -399,10 +407,6 @@
         <p class="msg" id="status-msg"></p>
 
 
-        <h2>Your Runs This Week <a class="small" id="edit-runs">edit</a></h2>
-        <hr>
-        <ul class="recent" id="my-runs"></ul>
-        <p><a class="small" id="toggle-older"></a></p>
       </div>
     </div>
   </div>
@@ -501,6 +505,7 @@
       if (!code) {
         $('signed-out').hidden = false;
         $('signed-in').hidden = true;
+        $('my-runs-wrap').hidden = true;
         return;
       }
       try {
@@ -512,6 +517,7 @@
         $('strava-off').hidden = me.strava;
         $('signed-out').hidden = true;
         $('signed-in').hidden = false;
+        $('my-runs-wrap').hidden = false;
         renderMyRuns();
       } catch (e) {
         setCode(null);

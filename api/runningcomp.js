@@ -2,17 +2,26 @@
 // One function, routed by ?op=. Storage is the shared Upstash Redis store;
 // every key here starts with "rc:" so it never touches sequoiaasb's keys.
 //
-//   GET  ?op=board&period=week|month|season   public leaderboard + recent runs
-//   POST ?op=join   {first, initial, team}      -> {token, name}
-//   GET  ?op=me     (Bearer token)             -> {name, runs}
-//   POST ?op=runs   (Bearer token) {runs:[{id, start, meters, seconds, source}], deleted:[id]}
-//   POST ?op=delete (Bearer token) {id}
+//   GET  ?op=board&period=week|month|season (Bearer)  leaderboard + recent runs, members only
+//   POST ?op=join   {first, initial, team, consent}    -> {token, name}
+//   GET  ?op=me     (Bearer)                           -> {name, strava, runs}
+//   POST ?op=runs   (Bearer) {runs:[{id, start, meters, seconds, source}], deleted:[id]}
+//   POST ?op=delete (Bearer) {id}
+//
+// Strava (one app, owned by a teammate with a subscription):
+//   POST ?op=strava-start {team, consent} or (Bearer)  -> {url} to Strava's consent screen
+//   GET  ?op=strava-callback                           Strava redirects here after approval
+//   GET  ?op=strava-webhook                            subscription handshake
+//   POST ?op=strava-webhook                            activity create/update/delete events
 
 const crypto = require('crypto');
 
 const TZ = 'America/Los_Angeles';
 const SEASON_START = process.env.RC_SEASON_START || '2026-08-01';
 const METERS_PER_MILE = 1609.344;
+const SITE = 'https://lukepopler.me';
+const CALLBACK = `${SITE}/api/runningcomp/?op=strava-callback`;
+const RUN_TYPES = ['Run', 'TrailRun', 'VirtualRun'];
 
 async function redis(commands) {
   const r = await fetch(`${process.env.KV_REST_API_URL}/pipeline`, {
@@ -77,6 +86,31 @@ async function authed(req) {
   return id || null;
 }
 
+function teamCodeOk(team) {
+  return String(team || '').trim().toLowerCase() === String(process.env.RC_TEAM_CODE || '').toLowerCase();
+}
+
+// Creates an athlete with a login code. Returns null if the name is taken.
+async function createAthlete(name) {
+  const id = crypto.randomUUID();
+  const t = token();
+  const [claimed] = await redis([['SET', `rc:name:${name.toLowerCase()}`, id, 'NX']]);
+  if (!claimed) return null;
+  await redis([
+    ['HSET', `rc:ath:${id}`, 'name', name, 'token', t, 'created', new Date().toISOString(), 'consent', new Date().toISOString()],
+    ['SET', `rc:tok:${t}`, id],
+    ['SADD', 'rc:athletes', id],
+  ]);
+  return { id, token: t, name };
+}
+
+function displayName(first, initial) {
+  const f = String(first || '').trim().replace(/[^\p{L}' -]/gu, '').slice(0, 20);
+  const i = String(initial || '').trim().replace(/[^\p{L}]/gu, '').slice(0, 1).toUpperCase();
+  if (!f || !i) return null;
+  return `${f[0].toUpperCase()}${f.slice(1)} ${i}.`;
+}
+
 // Rejects anything that isn't plausibly a run: bike rides, GPS glitches, typos.
 function cleanRun(r) {
   const meters = Number(r.meters);
@@ -99,12 +133,37 @@ function cleanRun(r) {
 }
 
 // Same person, starts within 10 minutes, distance within 10%: a duplicate
-// (e.g. a watch and Strava both writing the run into Apple Health).
+// (e.g. a COROS run arriving through both Strava and Apple Health).
 function isDuplicate(run, existing) {
   const t = Date.parse(run.start);
   return existing.some((e) =>
     Math.abs(Date.parse(e.start) - t) < 10 * 60e3 &&
     Math.abs(e.meters - run.meters) <= 0.1 * Math.max(e.meters, run.meters));
+}
+
+// Adds runs (skipping known ids, implausible runs, and duplicates) and
+// removes deleted ids. Shared by the app, the website, and Strava.
+async function saveRuns(id, incoming, deleted = []) {
+  const [current] = await redis([['HGETALL', `rc:runs:${id}`]]);
+  const existing = hashToObject(current);
+  const kept = Object.entries(existing)
+    .filter(([rid]) => !deleted.includes(rid))
+    .map(([rid, s]) => ({ id: rid, ...JSON.parse(s) }));
+
+  const cmds = [];
+  let added = 0;
+  for (const raw of incoming) {
+    const run = cleanRun(raw);
+    if (!run || existing[raw.id]) continue;
+    if (isDuplicate(run, kept)) continue;
+    kept.push({ id: raw.id, ...run });
+    cmds.push(['HSET', `rc:runs:${id}`, raw.id, JSON.stringify(run)]);
+    added++;
+  }
+  const removed = deleted.filter((rid) => existing[rid]);
+  for (const rid of removed) cmds.push(['HDEL', `rc:runs:${id}`, rid]);
+  if (cmds.length) await redis(cmds);
+  return { added, removed: removed.length };
 }
 
 async function board(period) {
@@ -141,6 +200,158 @@ async function board(period) {
   return { period, from, athletes, recent: recent.slice(0, 15) };
 }
 
+// ---- Strava ----
+
+async function stravaToken(params) {
+  const r = await fetch('https://www.strava.com/oauth/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      client_id: process.env.STRAVA_CLIENT_ID,
+      client_secret: process.env.STRAVA_CLIENT_SECRET,
+      ...params,
+    }),
+  });
+  if (!r.ok) throw new Error(`strava token ${r.status}`);
+  return r.json();
+}
+
+// A valid access token for one of our athletes, refreshing it if needed.
+async function stravaAccess(id) {
+  const [raw] = await redis([['HGETALL', `rc:strava:${id}`]]);
+  const s = hashToObject(raw);
+  if (!s.refresh) return null;
+  if (+s.expires > Date.now() / 1000 + 60) return s.access;
+  const t = await stravaToken({ grant_type: 'refresh_token', refresh_token: s.refresh });
+  await redis([['HSET', `rc:strava:${id}`, 'access', t.access_token, 'refresh', t.refresh_token, 'expires', String(t.expires_at)]]);
+  return t.access_token;
+}
+
+async function stravaGet(access, path) {
+  const r = await fetch(`https://www.strava.com/api/v3${path}`, { headers: { Authorization: `Bearer ${access}` } });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`strava ${path} ${r.status}`);
+  return r.json();
+}
+
+function runFromActivity(a) {
+  if (!RUN_TYPES.includes(a.sport_type || a.type)) return null;
+  return { id: `strava-${a.id}`, start: a.start_date, meters: a.distance, seconds: a.moving_time, source: 'Strava' };
+}
+
+// Pulls every run since the season started, for a newly connected athlete.
+async function stravaBackfill(id, access) {
+  const after = Math.floor(Date.parse(`${SEASON_START}T00:00:00-07:00`) / 1000);
+  const runs = [];
+  for (let page = 1; page <= 5; page++) {
+    const list = await stravaGet(access, `/athlete/activities?after=${after}&per_page=100&page=${page}`);
+    if (!list || !list.length) break;
+    for (const a of list) {
+      const run = runFromActivity(a);
+      if (run) runs.push(run);
+    }
+    if (list.length < 100) break;
+  }
+  return saveRuns(id, runs);
+}
+
+async function stravaStart(req, res) {
+  const body = await readBody(req);
+  const id = await authed(req);
+  let state;
+  if (id) {
+    state = { link: id };
+  } else {
+    if (!teamCodeOk(body.team)) return res.status(403).json({ error: 'Wrong team code.' });
+    if (body.consent !== true) return res.status(400).json({ error: 'Check the box to agree to share your runs with the group.' });
+    state = { join: true };
+  }
+  const nonce = crypto.randomBytes(16).toString('hex');
+  await redis([['SET', `rc:state:${nonce}`, JSON.stringify(state), 'EX', 900]]);
+  const url = new URL('https://www.strava.com/oauth/authorize');
+  url.search = new URLSearchParams({
+    client_id: process.env.STRAVA_CLIENT_ID,
+    redirect_uri: CALLBACK,
+    response_type: 'code',
+    approval_prompt: 'auto',
+    // activity:read leaves out runs the athlete set to "Only You".
+    scope: 'read,activity:read',
+    state: nonce,
+  }).toString();
+  return res.json({ url: url.toString() });
+}
+
+async function stravaCallback(req, res) {
+  const back = (hash) => res.redirect(302, `${SITE}/runningcomp/#${hash}`);
+  const { code, state, scope, error } = req.query;
+  if (error || !code) return back('strava=denied');
+  if (!String(scope || '').includes('activity:read')) return back('strava=scope');
+
+  const [raw] = await redis([['GET', `rc:state:${state}`], ['DEL', `rc:state:${state}`]]);
+  if (!raw) return back('strava=expired');
+  const st = JSON.parse(raw);
+
+  const t = await stravaToken({ grant_type: 'authorization_code', code });
+  const sid = String(t.athlete.id);
+  const [known] = await redis([['GET', `rc:sid:${sid}`]]);
+
+  // Connecting a Strava account that's already on the board signs you in as that person.
+  let id = known || st.link;
+  let loginToken = null;
+  if (!id) {
+    const base = displayName(t.athlete.firstname, t.athlete.lastname);
+    if (!base) return back('strava=name');
+    let made = null;
+    for (let n = 1; !made && n < 10; n++) made = await createAthlete(n === 1 ? base : `${base} ${n}`);
+    if (!made) return back('strava=name');
+    id = made.id;
+    loginToken = made.token;
+  }
+  if (!loginToken) [loginToken] = await redis([['HGET', `rc:ath:${id}`, 'token']]);
+
+  await redis([
+    ['HSET', `rc:strava:${id}`, 'sid', sid, 'access', t.access_token, 'refresh', t.refresh_token, 'expires', String(t.expires_at)],
+    ['SET', `rc:sid:${sid}`, id],
+  ]);
+  try {
+    await stravaBackfill(id, t.access_token);
+  } catch (e) {
+    console.error(e);
+  }
+  return back(`login=${loginToken}&strava=connected`);
+}
+
+async function stravaWebhook(req, res) {
+  if (req.method === 'GET') {
+    if (req.query['hub.verify_token'] !== process.env.STRAVA_VERIFY_TOKEN) return res.status(403).end();
+    return res.json({ 'hub.challenge': req.query['hub.challenge'] });
+  }
+
+  const ev = await readBody(req);
+  const [id] = await redis([['GET', `rc:sid:${ev.owner_id}`]]);
+  if (!id) return res.status(200).end();
+
+  if (ev.object_type === 'athlete' && ev.updates && String(ev.updates.authorized) === 'false') {
+    await redis([['DEL', `rc:strava:${id}`, `rc:sid:${ev.owner_id}`]]);
+    return res.status(200).end();
+  }
+  if (ev.object_type !== 'activity') return res.status(200).end();
+
+  const rid = `strava-${ev.object_id}`;
+  if (ev.aspect_type === 'delete') {
+    await redis([['HDEL', `rc:runs:${id}`, rid]]);
+    return res.status(200).end();
+  }
+
+  const access = await stravaAccess(id);
+  const a = access && await stravaGet(access, `/activities/${ev.object_id}`);
+  // Updates (new distance, changed type, made private) replace the old copy.
+  if (ev.aspect_type === 'update') await redis([['HDEL', `rc:runs:${id}`, rid]]);
+  const run = a && a.visibility !== 'only_me' && !a.private ? runFromActivity(a) : null;
+  if (run) await saveRuns(id, [run]);
+  return res.status(200).end();
+}
+
 async function readBody(req) {
   if (req.body && typeof req.body === 'object') return req.body;
   if (typeof req.body === 'string') return JSON.parse(req.body || '{}');
@@ -150,72 +361,51 @@ async function readBody(req) {
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'OPTIONS') return res.status(204).end();
   const op = req.query.op;
 
   try {
-    if (op === 'board') {
-      const period = ['week', 'month', 'season'].includes(req.query.period) ? req.query.period : 'week';
-      res.setHeader('Cache-Control', 'no-store');
-      return res.json(await board(period));
-    }
+    if (op === 'strava-webhook') return await stravaWebhook(req, res);
+    if (op === 'strava-callback') return await stravaCallback(req, res);
+    if (op === 'strava-start' && req.method === 'POST') return await stravaStart(req, res);
 
     if (op === 'join' && req.method === 'POST') {
       const body = await readBody(req);
-      if (String(body.team || '').trim().toLowerCase() !== String(process.env.RC_TEAM_CODE || '').toLowerCase()) {
-        return res.status(403).json({ error: 'Wrong team code.' });
-      }
-      const first = String(body.first || '').trim().replace(/[^\p{L}' -]/gu, '').slice(0, 20);
-      const initial = String(body.initial || '').trim().replace(/[^\p{L}]/gu, '').slice(0, 1).toUpperCase();
-      if (!first || !initial) return res.status(400).json({ error: 'Enter a first name and last initial.' });
-      const name = `${first[0].toUpperCase()}${first.slice(1)} ${initial}.`;
-
-      const id = crypto.randomUUID();
-      const t = token();
-      const [claimed] = await redis([['SET', `rc:name:${name.toLowerCase()}`, id, 'NX']]);
-      if (!claimed) return res.status(409).json({ error: `${name} already joined. Use your login code instead.` });
-      await redis([
-        ['HSET', `rc:ath:${id}`, 'name', name, 'token', t, 'created', new Date().toISOString()],
-        ['SET', `rc:tok:${t}`, id],
-        ['SADD', 'rc:athletes', id],
-      ]);
-      return res.json({ token: t, name });
+      if (!teamCodeOk(body.team)) return res.status(403).json({ error: 'Wrong team code.' });
+      if (body.consent !== true) return res.status(400).json({ error: 'Check the box to agree to share your runs with the group.' });
+      const name = displayName(body.first, body.initial);
+      if (!name) return res.status(400).json({ error: 'Enter a first name and last initial.' });
+      const made = await createAthlete(name);
+      if (!made) return res.status(409).json({ error: `${name} already joined. Use your login code instead.` });
+      return res.json({ token: made.token, name });
     }
 
     const id = await authed(req);
     if (!id) return res.status(401).json({ error: 'Unknown login code.' });
 
+    // The board is only shown to people who joined and agreed to share.
+    if (op === 'board') {
+      const period = ['week', 'month', 'season'].includes(req.query.period) ? req.query.period : 'week';
+      return res.json(await board(period));
+    }
+
     if (op === 'me') {
-      const [name, runs] = await redis([['HGET', `rc:ath:${id}`, 'name'], ['HGETALL', `rc:runs:${id}`]]);
+      const [name, runs, sid] = await redis([
+        ['HGET', `rc:ath:${id}`, 'name'],
+        ['HGETALL', `rc:runs:${id}`],
+        ['HGET', `rc:strava:${id}`, 'sid'],
+      ]);
       const list = Object.entries(hashToObject(runs)).map(([rid, s]) => ({ id: rid, ...JSON.parse(s) }));
       list.sort((a, b) => b.start.localeCompare(a.start));
-      return res.json({ name, runs: list });
+      return res.json({ name, strava: !!sid, runs: list });
     }
 
     if (op === 'runs' && req.method === 'POST') {
       const body = await readBody(req);
       const incoming = Array.isArray(body.runs) ? body.runs.slice(0, 500) : [];
       const deleted = Array.isArray(body.deleted) ? body.deleted.slice(0, 500).map(String) : [];
-
-      const [current] = await redis([['HGETALL', `rc:runs:${id}`]]);
-      const existing = hashToObject(current);
-      const kept = Object.entries(existing)
-        .filter(([rid]) => !deleted.includes(rid))
-        .map(([rid, s]) => ({ id: rid, ...JSON.parse(s) }));
-
-      const cmds = [];
-      let added = 0;
-      for (const raw of incoming) {
-        const run = cleanRun(raw);
-        if (!run || existing[raw.id]) continue;
-        if (isDuplicate(run, kept)) continue;
-        kept.push({ id: raw.id, ...run });
-        cmds.push(['HSET', `rc:runs:${id}`, raw.id, JSON.stringify(run)]);
-        added++;
-      }
-      for (const rid of deleted) if (existing[rid]) cmds.push(['HDEL', `rc:runs:${id}`, rid]);
-      if (cmds.length) await redis(cmds);
-      return res.json({ added, removed: deleted.filter((rid) => existing[rid]).length });
+      return res.json(await saveRuns(id, incoming, deleted));
     }
 
     if (op === 'delete' && req.method === 'POST') {

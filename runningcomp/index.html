@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Running Comp · Luke Popler</title>
-  <meta name="description" content="Team mileage leaderboard. Runs sync from COROS, Garmin, and Apple Watch through Apple Health.">
+  <meta name="description" content="Private mileage leaderboard for a group of friends.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="../style.css">
@@ -111,6 +111,19 @@
       margin-bottom: 2px;
     }
 
+    label.check {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      font-size: 0.9em;
+      max-width: 340px;
+    }
+
+    label.check input {
+      width: auto;
+      margin-top: 3px;
+    }
+
     input {
       font: inherit;
       padding: 4px 6px;
@@ -140,6 +153,12 @@
       cursor: pointer;
     }
 
+    button.secondary {
+      background: #fff;
+      color: #000;
+      border-color: #000;
+    }
+
     button:disabled {
       opacity: 0.5;
     }
@@ -159,6 +178,13 @@
     a.small {
       font-size: 0.85em;
       cursor: pointer;
+    }
+
+    .powered {
+      font-size: 0.8em;
+      color: var(--orange);
+      font-weight: bold;
+      letter-spacing: 0.04em;
     }
 
     @media (max-width: 480px) {
@@ -184,31 +210,41 @@
 
     <div class="col-main">
       <h1>Running <span>Comp</span></h1>
-      <p>Team mileage leaderboard. Runs from COROS, Garmin, and Apple Watch sync in through Apple Health on your iPhone, and anyone can log runs by hand below.</p>
+      <p>A private mileage leaderboard for a few of us. Connect Strava once and every run your watch syncs shows up here on its own.</p>
 
       <h2>Leaderboard</h2>
       <hr class="accent">
-      <p class="periods nav">
-        <a data-period="week" class="on">This week</a> · <a data-period="month">This month</a> · <a data-period="season">Season</a>
-      </p>
-      <div id="board"><p class="muted">Loading…</p></div>
+      <div id="board-wrap" hidden>
+        <p class="periods nav">
+          <a data-period="week" class="on">This week</a> · <a data-period="month">This month</a> · <a data-period="season">Season</a>
+        </p>
+        <div id="board"><p class="muted">Loading…</p></div>
 
-      <h2>Recent Runs</h2>
-      <hr>
-      <ul class="recent" id="recent"></ul>
+        <h2>Recent Runs</h2>
+        <hr>
+        <ul class="recent" id="recent"></ul>
+        <p class="powered">POWERED BY STRAVA</p>
+      </div>
+      <p class="muted" id="board-locked">Only people in the group can see the leaderboard. Join or sign in to see it.</p>
     </div>
 
     <div class="col-side">
       <div id="signed-out">
         <h2>Join</h2>
         <hr>
-        <p><strong>iPhone:</strong> install the RunningComp app, join with the team code, and allow Apple Health access. Your COROS, Garmin, or Apple Watch runs upload on their own after that, as long as your watch app shares workouts with Apple Health and Background App Refresh is on for RunningComp.</p>
-        <p><strong>Android or no app:</strong> join here and log your runs by hand.</p>
-        <form id="join-form">
+        <form id="strava-form">
+          <p><label for="team">Team code</label><input id="team" autocomplete="off" required></p>
+          <p><label class="check"><input type="checkbox" id="consent" required> I agree that my runs (date, distance, and time) are shown to the others in this group.</label></p>
+          <p><button type="submit">Join with Strava</button></p>
+          <p class="msg" id="strava-msg"></p>
+        </form>
+        <p class="muted">You log into your own Strava account and approve read access. Runs you set to "Only You" stay off the board. <a class="small" id="show-manual">No Strava?</a></p>
+
+        <form id="join-form" hidden>
+          <p class="muted">Join by name and log runs by hand, or use the RunningComp iPhone app.</p>
           <p><label for="first">First name</label><input id="first" autocomplete="given-name" required></p>
           <p><label for="initial">Last initial</label><input id="initial" maxlength="1" required style="max-width: 60px"></p>
-          <p><label for="team">Team code</label><input id="team" autocomplete="off" required></p>
-          <p><button type="submit">Join</button></p>
+          <p><button type="submit" class="secondary">Join without Strava</button></p>
           <p class="msg" id="join-msg"></p>
         </form>
 
@@ -216,15 +252,22 @@
         <hr>
         <form id="login-form">
           <p><label for="code">Your login code</label><input id="code" autocomplete="off" autocapitalize="characters" required></p>
-          <p><button type="submit">Sign in</button></p>
+          <p><button type="submit" class="secondary">Sign in</button></p>
           <p class="msg" id="login-msg"></p>
         </form>
+        <p class="muted">Joined with Strava on another device? Join with Strava again here and it signs you back in.</p>
       </div>
 
       <div id="signed-in" hidden>
+        <h2>You</h2>
+        <hr>
+        <p class="muted">Signed in as <strong id="me-name"></strong>. Your login code is <span class="code" id="me-code"></span>. <a class="small" id="sign-out">Sign out</a></p>
+        <p id="strava-on" class="muted" hidden><strong style="color: var(--orange)">Strava connected.</strong> New runs show up a minute or two after they reach Strava.</p>
+        <p id="strava-off" hidden><button type="button" id="connect">Connect Strava</button></p>
+        <p class="msg" id="status-msg"></p>
+
         <h2>Log a Run</h2>
         <hr>
-        <p class="muted">Signed in as <strong id="me-name"></strong>. Your login code is <span class="code" id="me-code"></span>. Save it to sign in on another device or in the app. <a class="small" id="sign-out">Sign out</a></p>
         <form id="run-form">
           <p><label for="date">Date</label><input id="date" type="date" required></p>
           <p><label for="miles">Distance (miles)</label><input id="miles" type="number" step="0.01" min="0.25" max="62" required></p>
@@ -278,7 +321,15 @@
       return data;
     }
 
+    function setCode(c) {
+      code = c;
+      try { c ? localStorage.setItem('rc-code', c) : localStorage.removeItem('rc-code'); } catch (e) {}
+    }
+
     async function loadBoard() {
+      $('board-wrap').hidden = !code;
+      $('board-locked').hidden = !!code;
+      if (!code) return;
       try {
         const data = await api('board', { query: `&period=${period}` });
         const top = data.athletes[0] ? data.athletes[0].miles : 0;
@@ -325,6 +376,8 @@
         myName = me.name;
         $('me-name').textContent = me.name;
         $('me-code').textContent = code;
+        $('strava-on').hidden = !me.strava;
+        $('strava-off').hidden = me.strava;
         $('signed-out').hidden = true;
         $('signed-in').hidden = false;
         $('my-runs').innerHTML = me.runs.length
@@ -337,9 +390,39 @@
       }
     }
 
-    function setCode(c) {
-      code = c;
-      try { c ? localStorage.setItem('rc-code', c) : localStorage.removeItem('rc-code'); } catch (e) {}
+    async function refresh() {
+      await loadMe();
+      loadBoard();
+    }
+
+    async function goToStrava(body, msgEl) {
+      msgEl.textContent = '';
+      try {
+        const r = await api('strava-start', { body });
+        location.href = r.url;
+      } catch (err) {
+        msgEl.textContent = err.message;
+      }
+    }
+
+    // Strava sends people back here with the result in the URL fragment.
+    function readReturn() {
+      const p = new URLSearchParams(location.hash.slice(1));
+      if (!p.toString()) return;
+      history.replaceState(null, '', location.pathname);
+      if (p.get('login')) setCode(p.get('login'));
+      const notes = {
+        connected: 'Strava connected. Your runs since August 1 are on the board.',
+        denied: 'Strava connection was cancelled.',
+        scope: 'Strava needs the "View data about your activities" box checked to add your runs. Try again.',
+        expired: 'That took too long. Try again.',
+        name: 'Could not add your name from Strava. Join by name instead.',
+      };
+      const note = notes[p.get('strava')];
+      if (note) {
+        $('status-msg').textContent = note;
+        $('strava-msg').textContent = note;
+      }
     }
 
     document.querySelectorAll('.periods a').forEach((a) => a.addEventListener('click', () => {
@@ -348,32 +431,45 @@
       loadBoard();
     }));
 
+    $('strava-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      goToStrava({ team: $('team').value, consent: $('consent').checked }, $('strava-msg'));
+    });
+
+    $('connect').addEventListener('click', () => goToStrava({}, $('status-msg')));
+
+    $('show-manual').addEventListener('click', () => {
+      $('join-form').hidden = false;
+      $('show-manual').hidden = true;
+    });
+
     $('join-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       $('join-msg').textContent = '';
+      if (!$('team').value || !$('consent').checked) {
+        $('join-msg').textContent = 'Enter the team code and check the box above first.';
+        return;
+      }
       try {
-        const r = await api('join', { body: { first: $('first').value, initial: $('initial').value, team: $('team').value } });
+        const r = await api('join', { body: { first: $('first').value, initial: $('initial').value, team: $('team').value, consent: true } });
         setCode(r.token);
-        await loadMe();
-        loadBoard();
+        refresh();
       } catch (err) {
         $('join-msg').textContent = err.message;
       }
     });
 
-    $('login-form').addEventListener('submit', async (e) => {
+    $('login-form').addEventListener('submit', (e) => {
       e.preventDefault();
       $('login-msg').textContent = '';
       setCode($('code').value.trim().toUpperCase());
-      await loadMe();
-      loadBoard();
+      refresh();
     });
 
     $('sign-out').addEventListener('click', () => {
       setCode(null);
       myName = null;
-      loadMe();
-      loadBoard();
+      refresh();
     });
 
     $('run-form').addEventListener('submit', async (e) => {
@@ -387,9 +483,8 @@
         const r = await api('runs', { body: { runs: [{ id: `web-${crypto.randomUUID()}`, start, meters, seconds, source: 'Manual' }] } });
         if (!r.added) throw new Error('That run was not added. Check the distance and time, or it may duplicate a run you already have.');
         e.target.reset();
-        $('date').valueAsDate = new Date();
-        loadMe();
-        loadBoard();
+        $('date').value = new Date().toLocaleDateString('en-CA');
+        refresh();
       } catch (err) {
         $('run-msg').textContent = err.message;
       }
@@ -399,12 +494,12 @@
       const id = e.target.dataset.del;
       if (!id) return;
       await api('delete', { body: { id } });
-      loadMe();
-      loadBoard();
+      refresh();
     });
 
     $('date').value = new Date().toLocaleDateString('en-CA');
-    loadMe().then(loadBoard);
+    readReturn();
+    refresh();
   </script>
 </body>
 </html>

@@ -317,9 +317,9 @@
     <div class="col-main">
       <h1>Running <span>Comp</span></h1>
 
-      <h2>Leaderboard</h2>
-      <hr class="accent">
       <div id="board-wrap" hidden>
+        <h2>Leaderboard</h2>
+        <hr class="accent">
         <div id="board"><p class="muted">Loading…</p></div>
       </div>
       <div id="my-runs-wrap" hidden>
@@ -327,7 +327,6 @@
         <hr>
         <ul class="recent" id="my-runs"></ul>
       </div>
-      <p class="muted" id="board-locked">Only people in the group can see the leaderboard. Join or sign in to see it.</p>
     </div>
 
     <div class="col-side">
@@ -340,15 +339,7 @@
           <p><button type="submit">Join with Strava</button></p>
           <p class="msg" id="strava-msg"></p>
         </form>
-        <p class="muted">You log into your own Strava account and approve read access. Runs you set to "Only You" stay off the board. <a class="small" id="show-manual">No Strava?</a></p>
 
-        <form id="join-form" hidden>
-          <p class="muted">Join by name, then sync your runs with the RunningComp iPhone app using your login code.</p>
-          <p><label for="first">First name</label><input id="first" autocomplete="given-name" required></p>
-          <p><label for="initial">Last initial</label><input id="initial" maxlength="1" required style="max-width: 60px"></p>
-          <p><button type="submit" class="secondary">Join without Strava</button></p>
-          <p class="msg" id="join-msg"></p>
-        </form>
 
         <h2>Already Joined?</h2>
         <hr>
@@ -357,7 +348,6 @@
           <p><button type="submit" class="secondary">Sign in</button></p>
           <p class="msg" id="login-msg"></p>
         </form>
-        <p class="muted">Joined with Strava on another device? Join with Strava again here and it signs you back in.</p>
       </div>
 
       <div id="signed-in" hidden>
@@ -425,7 +415,6 @@
 
     async function loadBoard() {
       $('board-wrap').hidden = !code;
-      $('board-locked').hidden = !!code;
       if (!code) return;
       try {
         boardData = await api('board', { query: '&period=week' });
@@ -566,26 +555,7 @@
 
     $('connect').addEventListener('click', () => goToStrava({}, $('status-msg')));
 
-    $('show-manual').addEventListener('click', () => {
-      $('join-form').hidden = false;
-      $('show-manual').hidden = true;
-    });
 
-    $('join-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      $('join-msg').textContent = '';
-      if (!$('team').value || !$('consent').checked) {
-        $('join-msg').textContent = 'Enter the team code and check the box above first.';
-        return;
-      }
-      try {
-        const r = await api('join', { body: { first: $('first').value, initial: $('initial').value, team: $('team').value, consent: true } });
-        setCode(r.token);
-        refresh();
-      } catch (err) {
-        $('join-msg').textContent = err.message;
-      }
-    });
 
     $('login-form').addEventListener('submit', (e) => {
       e.preventDefault();

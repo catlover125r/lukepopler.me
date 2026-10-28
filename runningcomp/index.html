@@ -229,6 +229,17 @@
       text-decoration: underline;
     }
 
+    h2 a.small {
+      font-size: 0.7em;
+      font-weight: normal;
+      margin-left: 6px;
+    }
+
+    a.armed {
+      color: var(--orange);
+      font-weight: bold;
+    }
+
 
     @media (max-width: 480px) {
       .long {
@@ -379,7 +390,7 @@
         <p class="msg" id="status-msg"></p>
 
 
-        <h2>Your Runs This Week</h2>
+        <h2>Your Runs This Week <a class="small" id="edit-runs">edit</a></h2>
         <hr>
         <ul class="recent" id="my-runs"></ul>
         <p><a class="small" id="toggle-older"></a></p>
@@ -397,6 +408,9 @@
     const expanded = new Set();
     let me = null;
     let showOlder = false;
+    // Deleting takes "edit", then "delete", then a second tap to confirm.
+    let editing = false;
+    let armed = null;
     try { code = localStorage.getItem('rc-code'); } catch (e) {}
 
     const $ = (id) => document.getElementById(id);
@@ -502,10 +516,17 @@
       const older = me.runs.filter((r) => r.day < me.weekFrom).length;
       const list = showOlder ? me.runs : me.runs.filter((r) => r.day >= me.weekFrom);
       $('my-runs').innerHTML = list.length
-        ? list.map((r) => `<li><span class="mi">${(r.meters / MILE).toFixed(2)} mi</span> · ${day(r.start)} · <span class="muted">${esc(r.source)}</span> · <a class="small" data-del="${esc(r.id)}">delete</a></li>`).join('')
+        ? list.map((r) => {
+            const del = !editing ? ''
+              : r.id === armed
+                ? ` · <a class="small armed" data-del="${esc(r.id)}">tap again to delete</a>`
+                : ` · <a class="small" data-arm="${esc(r.id)}">delete</a>`;
+            return `<li><span class="mi">${(r.meters / MILE).toFixed(2)} mi</span> · ${day(r.start)} · <span class="muted">${esc(r.source)}</span>${del}</li>`;
+          }).join('')
         : '<li class="muted">No runs since Monday.</li>';
       $('toggle-older').hidden = !older;
       $('toggle-older').textContent = showOlder ? 'Hide older runs' : `Show older runs (${older})`;
+      $('edit-runs').textContent = editing ? 'done' : 'edit';
     }
 
     async function refresh() {
@@ -630,9 +651,28 @@
       renderMyRuns();
     });
 
+    $('edit-runs').addEventListener('click', () => {
+      editing = !editing;
+      armed = null;
+      renderMyRuns();
+    });
+
     $('my-runs').addEventListener('click', async (e) => {
+      if (e.target.dataset.arm) {
+        armed = e.target.dataset.arm;
+        renderMyRuns();
+        // The confirm tap has to come within a few seconds.
+        setTimeout(() => {
+          if (armed === e.target.dataset.arm) {
+            armed = null;
+            renderMyRuns();
+          }
+        }, 4000);
+        return;
+      }
       const id = e.target.dataset.del;
       if (!id) return;
+      armed = null;
       await api('delete', { body: { id } });
       refresh();
     });

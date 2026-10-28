@@ -181,14 +181,9 @@
     a.small {
       font-size: 0.85em;
       cursor: pointer;
+      text-decoration: underline;
     }
 
-    .powered {
-      font-size: 0.8em;
-      color: var(--orange);
-      font-weight: bold;
-      letter-spacing: 0.04em;
-    }
 
     @media (max-width: 480px) {
       .long {
@@ -295,7 +290,6 @@
         <h2>This Week's Runs</h2>
         <hr>
         <ul class="recent" id="recent"></ul>
-        <p class="powered">POWERED BY STRAVA</p>
       </div>
       <p class="muted" id="board-locked">Only people in the group can see the leaderboard. Join or sign in to see it.</p>
     </div>
@@ -334,7 +328,7 @@
         <h2>You</h2>
         <hr>
         <p class="muted">Signed in as <strong id="me-name"></strong> · Login code <span class="code" id="me-code"></span> · <a class="small" id="sign-out">Sign out</a></p>
-        <p id="strava-on" class="muted" hidden><strong style="color: var(--orange)">Strava connected.</strong> New runs show up a minute or two after they reach Strava.</p>
+        <p id="strava-on" class="muted" hidden><strong style="color: var(--orange)">Strava connected.</strong></p>
         <p id="strava-off" hidden><button type="button" id="connect">Connect Strava</button></p>
         <p class="msg" id="status-msg"></p>
 
@@ -415,8 +409,7 @@
           }).join('');
           $('board').innerHTML = `<table>
             <tr><th></th><th>Name</th><th class="num">Miles</th><th class="num">Runs</th><th class="num">Pace</th><th class="num long">Long</th></tr>
-            ${rows}</table>
-            <p class="muted">Pace is average per mile. Weeks start Monday.</p>`;
+            ${rows}</table>`;
         }
         $('recent').innerHTML = data.recent.length
           ? data.recent.map((r) => `<li>${esc(r.name)} ran <span class="mi">${r.miles.toFixed(1)} mi</span> at ${pace(Math.round(r.seconds / r.miles))}/mi · <span class="muted">${day(r.start)}</span></li>`).join('')

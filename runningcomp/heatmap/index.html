@@ -203,7 +203,7 @@
         $('stats').innerHTML = 'Only the group can see this. <a href="../">Join or sign in</a> first.';
         return;
       }
-      const r = await fetch('/api/runningcomp/?op=routes', { headers: { Authorization: `Bearer ${code}` } });
+      const r = await fetch('/api/runningcomp/?op=routes', { headers: { Authorization: `Bearer ${encodeURIComponent(code)}` } });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) {
         $('stats').innerHTML = `${data.error || 'Something went wrong.'} <a href="../">Sign in again</a>.`;

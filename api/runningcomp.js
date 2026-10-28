@@ -85,7 +85,10 @@ function token() {
 
 async function authed(req) {
   const h = req.headers.authorization || '';
-  const t = h.replace(/^Bearer\s+/i, '').trim().toUpperCase();
+  // Codes can be anything, so the page URL-encodes them to fit in a header.
+  let t = h.replace(/^Bearer\s+/i, '').trim();
+  try { t = decodeURIComponent(t); } catch (e) {}
+  t = t.trim().toUpperCase();
   if (!t) return null;
   const [id] = await redis([['GET', `rc:tok:${t}`]]);
   return id || null;
@@ -505,7 +508,7 @@ module.exports = async (req, res) => {
     if (op === 'set-code' && req.method === 'POST') {
       const body = await readBody(req);
       const next = String(body.code || '').trim().toUpperCase();
-      if (!/^[A-Z0-9]{6,20}$/.test(next)) return res.status(400).json({ error: 'Use 6 to 20 letters and numbers.' });
+      if (!next) return res.status(400).json({ error: 'Enter a code.' });
       const [old] = await redis([['HGET', `rc:ath:${id}`, 'token']]);
       if (next === old) return res.json({ token: next });
       const [claimed] = await redis([['SET', `rc:tok:${next}`, id, 'NX']]);

@@ -370,7 +370,7 @@
         <hr>
         <p class="muted">Signed in as <strong id="me-name"></strong> · Login code <span class="code" id="me-code"></span> <a class="small" id="edit-code">change</a> · <a class="small" id="sign-out">Sign out</a></p>
         <form id="code-form" hidden>
-          <p><label for="new-code">New login code (6 to 20 letters and numbers)</label><input id="new-code" autocomplete="off" autocapitalize="characters" maxlength="20" required></p>
+          <p><label for="new-code">New login code</label><input id="new-code" autocomplete="off" required></p>
           <p><button type="submit">Save code</button> <button type="button" class="secondary" id="cancel-code">Cancel</button></p>
           <p class="msg" id="code-msg"></p>
         </form>
@@ -413,7 +413,7 @@
 
     async function api(op, opts = {}) {
       const headers = { 'Content-Type': 'application/json' };
-      if (code) headers.Authorization = `Bearer ${code}`;
+      if (code) headers.Authorization = `Bearer ${encodeURIComponent(code)}`;
       const r = await fetch(`${API}?op=${op}${opts.query || ''}`, {
         method: opts.body ? 'POST' : 'GET',
         headers,

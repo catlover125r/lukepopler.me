@@ -26,16 +26,6 @@
       border-top: 2px solid var(--orange);
     }
 
-    .periods a {
-      cursor: pointer;
-      text-decoration: none;
-      border-bottom: 1px solid #000;
-    }
-
-    .periods a.on {
-      color: var(--orange);
-      border-bottom: 2px solid var(--orange);
-    }
 
     table {
       width: 100%;
@@ -268,25 +258,6 @@
         margin-bottom: 8px;
       }
 
-      .periods {
-        display: flex;
-        gap: 6px;
-      }
-
-      .periods a {
-        flex: 1;
-        text-align: center;
-        padding: 8px 0;
-        border: 1px solid #000;
-      }
-
-      .periods a.on {
-        border: 2px solid var(--orange);
-      }
-
-      .periods .sep {
-        display: none;
-      }
 
       td {
         padding: 10px 6px 10px 0;
@@ -349,9 +320,6 @@
       <h2>Leaderboard</h2>
       <hr class="accent">
       <div id="board-wrap" hidden>
-        <p class="periods nav">
-          <a data-period="week" class="on">This week</a><span class="sep"> · </span><a data-period="month">This month</a><span class="sep"> · </span><a data-period="season">Season</a>
-        </p>
         <div id="board"><p class="muted">Loading…</p></div>
       </div>
       <div id="my-runs-wrap" hidden>
@@ -414,7 +382,6 @@
   <script>
     const API = '/api/runningcomp/';
     const MILE = 1609.344;
-    let period = 'week';
     let code = null;
     let myName = null;
     let boardData = null;
@@ -461,7 +428,7 @@
       $('board-locked').hidden = !!code;
       if (!code) return;
       try {
-        boardData = await api('board', { query: `&period=${period}` });
+        boardData = await api('board', { query: '&period=week' });
         renderBoard();
       } catch (e) {
         $('board').innerHTML = `<p class="msg">${esc(e.message)}</p>`;
@@ -579,11 +546,6 @@
       }
     }
 
-    document.querySelectorAll('.periods a').forEach((a) => a.addEventListener('click', () => {
-      document.querySelectorAll('.periods a').forEach((x) => x.classList.toggle('on', x === a));
-      period = a.dataset.period;
-      loadBoard();
-    }));
 
     // Tapping an athlete's row opens or closes their list of runs.
     $('board').addEventListener('click', (e) => {

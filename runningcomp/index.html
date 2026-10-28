@@ -358,7 +358,12 @@
       <div id="signed-in" hidden>
         <h2>You</h2>
         <hr>
-        <p class="muted">Signed in as <strong id="me-name"></strong> · Login code <span class="code" id="me-code"></span> · <a class="small" id="sign-out">Sign out</a></p>
+        <p class="muted">Signed in as <strong id="me-name"></strong> · Login code <span class="code" id="me-code"></span> <a class="small" id="edit-code">change</a> · <a class="small" id="sign-out">Sign out</a></p>
+        <form id="code-form" hidden>
+          <p><label for="new-code">New login code (6 to 20 letters and numbers)</label><input id="new-code" autocomplete="off" autocapitalize="characters" maxlength="20" required></p>
+          <p><button type="submit">Save code</button> <button type="button" class="secondary" id="cancel-code">Cancel</button></p>
+          <p class="msg" id="code-msg"></p>
+        </form>
         <p id="strava-on" class="muted" hidden><strong style="color: var(--orange)">Strava connected.</strong></p>
         <p id="strava-off" hidden><button type="button" id="connect">Connect Strava</button></p>
         <p class="msg" id="status-msg"></p>
@@ -576,6 +581,31 @@
       $('login-msg').textContent = '';
       setCode($('code').value.trim().toUpperCase());
       refresh();
+    });
+
+    $('edit-code').addEventListener('click', () => {
+      $('code-form').hidden = false;
+      $('new-code').value = code;
+      $('new-code').focus();
+    });
+
+    $('cancel-code').addEventListener('click', () => {
+      $('code-form').hidden = true;
+      $('code-msg').textContent = '';
+    });
+
+    $('code-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('code-msg').textContent = '';
+      try {
+        const r = await api('set-code', { body: { code: $('new-code').value } });
+        setCode(r.token);
+        $('code-form').hidden = true;
+        $('status-msg').textContent = 'Login code changed. Use the new one in the iPhone app or on other devices.';
+        refresh();
+      } catch (err) {
+        $('code-msg').textContent = err.message;
+      }
     });
 
     $('sign-out').addEventListener('click', () => {

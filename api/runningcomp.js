@@ -7,6 +7,7 @@
 //   GET  ?op=me     (Bearer)                           -> {name, strava, runs}
 //   POST ?op=runs   (Bearer) {runs:[{id, start, meters, seconds, source}], deleted:[id]}
 //   POST ?op=delete (Bearer) {id}
+//   POST ?op=set-code (Bearer) {code}                  -> {token} swaps in a login code the athlete picked
 //
 // Strava (one app, owned by a teammate with a subscription):
 //   POST ?op=strava-start {team, consent} or (Bearer)  -> {url} to Strava's consent screen
@@ -410,6 +411,18 @@ module.exports = async (req, res) => {
       const incoming = Array.isArray(body.runs) ? body.runs.slice(0, 500) : [];
       const deleted = Array.isArray(body.deleted) ? body.deleted.slice(0, 500).map(String) : [];
       return res.json(await saveRuns(id, incoming, deleted));
+    }
+
+    if (op === 'set-code' && req.method === 'POST') {
+      const body = await readBody(req);
+      const next = String(body.code || '').trim().toUpperCase();
+      if (!/^[A-Z0-9]{6,20}$/.test(next)) return res.status(400).json({ error: 'Use 6 to 20 letters and numbers.' });
+      const [old] = await redis([['HGET', `rc:ath:${id}`, 'token']]);
+      if (next === old) return res.json({ token: next });
+      const [claimed] = await redis([['SET', `rc:tok:${next}`, id, 'NX']]);
+      if (!claimed) return res.status(409).json({ error: 'That code is taken. Try another.' });
+      await redis([['HSET', `rc:ath:${id}`, 'token', next], ['DEL', `rc:tok:${old}`]]);
+      return res.json({ token: next });
     }
 
     if (op === 'delete' && req.method === 'POST') {

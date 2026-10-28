@@ -80,7 +80,7 @@
       cursor: pointer;
     }
 
-    /* A boxed +/- reads as "show more"; an arrow looked like a rank change. */
+    /* Boxed so the arrow reads as a dropdown, not a rank change. */
     .expand {
       display: inline-flex;
       align-items: center;
@@ -90,15 +90,24 @@
       margin-left: 8px;
       vertical-align: middle;
       border: 1px solid #000;
-      font: bold 18px/1 Georgia, serif;
+      font: 16px/1 Georgia, serif;
       background: #fff;
       color: #000;
+    }
+
+    .expand::before {
+      content: "▾";
+      transition: transform 0.15s;
     }
 
     tr.open .expand {
       background: var(--orange);
       border-color: var(--orange);
       color: #fff;
+    }
+
+    tr.open .expand::before {
+      transform: rotate(180deg);
     }
 
     tr.runs-row td {
@@ -478,7 +487,7 @@
           <td class="rank">${a.miles > 0 ? rank : ''}</td>
           <td>${esc(a.name)}<div class="bar" style="width:${width}%"></div></td>
           <td class="num"><strong>${a.miles.toFixed(1)}</strong></td>
-          <td class="num">${a.runs}${a.runs ? `<span class="expand" role="button" aria-label="${open ? 'Hide' : 'Show'} runs">${open ? '−' : '+'}</span>` : ''}</td>
+          <td class="num">${a.runs}${a.runs ? `<span class="expand" role="button" aria-label="${open ? 'Hide' : 'Show'} runs"></span>` : ''}</td>
           <td class="num">${pace(a.paceSec)}</td>
           <td class="num long">${a.longest ? a.longest.toFixed(1) : ''}</td>
         </tr>${runs}`;

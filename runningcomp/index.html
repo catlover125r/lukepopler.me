@@ -165,7 +165,10 @@
 
     .msg {
       color: var(--orange);
-      min-height: 1.2em;
+    }
+
+    .msg:empty {
+      display: none;
     }
 
     .code {
@@ -229,6 +232,11 @@
 
       button {
         padding: 10px 18px;
+      }
+
+      #strava-form button,
+      #connect {
+        width: 100%;
       }
 
       input {

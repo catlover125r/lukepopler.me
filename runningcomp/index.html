@@ -364,7 +364,8 @@
       <div id="signed-in" hidden>
         <h2>You</h2>
         <hr>
-        <p class="muted">Signed in as <strong id="me-name"></strong> · Login code <span class="code" id="me-code"></span> <a class="small" id="edit-code">change</a> · <a class="small" id="sign-out">Sign out</a></p>
+        <p class="muted">Signed in as <strong id="me-name"></strong></p>
+        <p class="muted">Login code <span class="code" id="me-code"></span> <a class="small" id="show-code">show</a> · <a class="small" id="edit-code">change</a> · <a class="small" id="sign-out">Sign out</a></p>
         <form id="code-form" hidden>
           <p><label for="new-code">New login code</label><input id="new-code" autocomplete="off" required></p>
           <p><button type="submit">Save code</button> <button type="button" class="secondary" id="cancel-code">Cancel</button></p>
@@ -388,6 +389,7 @@
     const expanded = new Set();
     let me = null;
     let showOlder = false;
+    let codeShown = false;
     // Deleting takes "edit", then "delete", then a second tap to confirm.
     let editing = false;
     let armed = null;
@@ -479,7 +481,7 @@
         me = await api('me');
         myName = me.name;
         $('me-name').textContent = me.name;
-        $('me-code').textContent = code;
+        renderCode();
         $('strava-on').hidden = !me.strava;
         $('strava-off').hidden = me.strava;
         $('signed-out').hidden = true;
@@ -509,6 +511,12 @@
       $('toggle-older').hidden = !older;
       $('toggle-older').textContent = showOlder ? 'Hide older runs' : `Show older runs (${older})`;
       $('edit-runs').textContent = editing ? 'done' : 'edit';
+    }
+
+    // The login code stays masked until "show" is tapped.
+    function renderCode() {
+      $('me-code').textContent = codeShown ? code : '*'.repeat(Math.max(6, [...code].length));
+      $('show-code').textContent = codeShown ? 'hide' : 'show';
     }
 
     async function refresh() {
@@ -589,6 +597,11 @@
       $('login-msg').textContent = '';
       setCode($('code').value.trim().toUpperCase());
       refresh();
+    });
+
+    $('show-code').addEventListener('click', () => {
+      codeShown = !codeShown;
+      renderCode();
     });
 
     $('edit-code').addEventListener('click', () => {

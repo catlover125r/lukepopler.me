@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Heatmap · Running Comp</title>
+  <meta name="description" content="This week's runs from the Running Comp group.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <style>
+    :root {
+      --orange: #fc4c02;
+    }
+
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #2b2b2b;
+      font-family: Georgia, "Times New Roman", Times, serif;
+    }
+
+    #map {
+      position: fixed;
+      inset: 0;
+      background: #2b2b2b;
+    }
+
+    .leaflet-container {
+      font-family: Georgia, "Times New Roman", Times, serif;
+    }
+
+    .leaflet-control-attribution {
+      font-size: 10px;
+    }
+
+    .card {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 1000;
+      max-width: calc(100% - 32px);
+      box-sizing: border-box;
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.94);
+      color: #000;
+    }
+
+    .card h1 {
+      font-size: 1.25em;
+      margin: 0 0 2px;
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 0.9em;
+    }
+
+    .card a,
+    .card a:visited {
+      color: #000;
+    }
+
+    .week {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: 24px;
+      z-index: 1000;
+      display: flex;
+      gap: 6px;
+      justify-content: center;
+    }
+
+    .week button {
+      flex: 1;
+      max-width: 84px;
+      min-width: 0;
+      padding: 8px 0;
+      font: inherit;
+      font-size: 0.85em;
+      line-height: 1.2;
+      background: rgba(255, 255, 255, 0.94);
+      color: #000;
+      border: 1px solid #000;
+      cursor: pointer;
+    }
+
+    .week button span {
+      display: block;
+      font-size: 1.15em;
+      font-weight: bold;
+    }
+
+    .week button.empty {
+      color: #999;
+    }
+
+    .week button.on {
+      background: var(--orange);
+      border-color: var(--orange);
+      color: #fff;
+    }
+
+    .week button.all {
+      max-width: 64px;
+    }
+
+    @media (max-width: 480px) {
+      .week {
+        left: 8px;
+        right: 8px;
+        gap: 4px;
+      }
+
+      .week button {
+        font-size: 0.75em;
+        padding: 6px 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="card">
+    <p><a href="../">Running Comp</a></p>
+    <h1>This Week's Runs</h1>
+    <p id="stats">Loading…</p>
+  </div>
+  <div class="week" id="week" hidden></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script>
+    const ORANGE = '#fc4c02';
+    const GRAY = '#8a8a8a';
+    const $ = (id) => document.getElementById(id);
+    let code = null;
+    try { code = localStorage.getItem('rc-code'); } catch (e) {}
+
+    const map = L.map('map', { zoomControl: false, minZoom: 3, maxZoom: 18, preferCanvas: true });
+    L.control.zoom({ position: 'topright' }).addTo(map);
+    map.createPane('labels').style.zIndex = 460;
+    map.getPane('labels').style.pointerEvents = 'none';
+    const esri = 'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/';
+    L.tileLayer(esri + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+      maxNativeZoom: 16,
+      maxZoom: 18,
+      attribution: 'Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
+    }).addTo(map);
+    L.tileLayer(esri + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+      maxNativeZoom: 16,
+      maxZoom: 18,
+      pane: 'labels',
+      opacity: 0.8,
+    }).addTo(map);
+    // Redwood City until routes load.
+    map.setView([37.486, -122.232], 12);
+
+    let lines = [];
+    let selected = 'all';
+
+    // Selected day's routes in orange on top; everything else gray underneath.
+    function paint() {
+      for (const l of lines) {
+        const on = selected === 'all' || l.day === selected;
+        l.line.setStyle(on
+          ? { color: ORANGE, opacity: 0.75, weight: 3 }
+          : { color: GRAY, opacity: 0.35, weight: 2 });
+        if (on) l.line.bringToFront();
+      }
+      document.querySelectorAll('.week button').forEach((b) => b.classList.toggle('on', b.dataset.day === selected));
+      const shown = lines.filter((l) => selected === 'all' || l.day === selected);
+      const miles = shown.reduce((a, l) => a + l.miles, 0);
+      $('stats').textContent = `${shown.length} run${shown.length === 1 ? '' : 's'} · ${miles.toFixed(1)} mi`;
+    }
+
+    function buildWeek(weekFrom) {
+      const [y, m, d] = weekFrom.split('-').map(Number);
+      const days = [];
+      for (let i = 0; i < 7; i++) {
+        const date = new Date(Date.UTC(y, m - 1, d + i));
+        days.push({
+          key: date.toISOString().slice(0, 10),
+          name: date.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }),
+          num: date.getUTCDate(),
+        });
+      }
+      const has = new Set(lines.map((l) => l.day));
+      $('week').innerHTML = `<button class="all" data-day="all"><span>All</span>week</button>` +
+        days.map((x) => `<button data-day="${x.key}" class="${has.has(x.key) ? '' : 'empty'}">${x.name}<span>${x.num}</span></button>`).join('');
+      $('week').hidden = false;
+    }
+
+    $('week').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      selected = b.dataset.day;
+      paint();
+    });
+
+    async function load() {
+      if (!code) {
+        $('stats').innerHTML = 'Only the group can see this. <a href="../">Join or sign in</a> first.';
+        return;
+      }
+      const r = await fetch('/api/runningcomp/?op=routes', { headers: { Authorization: `Bearer ${code}` } });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        $('stats').innerHTML = `${data.error || 'Something went wrong.'} <a href="../">Sign in again</a>.`;
+        return;
+      }
+      lines = data.routes.map((x) => ({
+        day: x.day,
+        miles: x.miles,
+        line: L.polyline(x.pts, { color: ORANGE, opacity: 0.75, weight: 3, interactive: false }).addTo(map),
+      }));
+      buildWeek(data.weekFrom);
+      if (lines.length) {
+        map.fitBounds(L.featureGroup(lines.map((l) => l.line)).getBounds(), { padding: [40, 40] });
+      }
+      paint();
+      if (!lines.length) $('stats').textContent = 'No runs with a map yet this week.';
+    }
+
+    load();
+  </script>
+</body>
+</html>

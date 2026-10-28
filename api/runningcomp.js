@@ -8,6 +8,8 @@
 //   POST ?op=runs   (Bearer) {runs:[{id, start, meters, seconds, source}], deleted:[id]}
 //   POST ?op=delete (Bearer) {id}
 //   POST ?op=set-code (Bearer) {code}                  -> {token} swaps in a login code the athlete picked
+//   GET  ?op=routes (Bearer)                           this week's routes for the heatmap, members only
+//   POST ?op=strava-resync (Bearer)                    re-pulls the caller's season from Strava
 //
 // Strava (one app, owned by a teammate with a subscription):
 //   POST ?op=strava-start {team, consent} or (Bearer)  -> {url} to Strava's consent screen
@@ -23,6 +25,8 @@ const METERS_PER_MILE = 1609.344;
 const SITE = 'https://lukepopler.me';
 const CALLBACK = `${SITE}/api/strava-callback/`;
 const RUN_TYPES = ['Run', 'TrailRun', 'VirtualRun'];
+// Meters cut from each end of a route so nobody's house shows on the map.
+const ROUTE_TRIM = 300;
 
 async function redis(commands) {
   const r = await fetch(`${process.env.KV_REST_API_URL}/pipeline`, {
@@ -202,6 +206,74 @@ async function board(period) {
   return { period, from, athletes };
 }
 
+// ---- Routes ----
+
+// Google's encoded polyline format, which Strava uses for map.summary_polyline.
+function decodePolyline(str) {
+  const pts = [];
+  let i = 0, lat = 0, lng = 0;
+  while (i < str.length) {
+    for (const axis of [0, 1]) {
+      let shift = 0, result = 0, b;
+      do {
+        b = str.charCodeAt(i++) - 63;
+        result |= (b & 0x1f) << shift;
+        shift += 5;
+      } while (b >= 0x20);
+      const d = result & 1 ? ~(result >> 1) : result >> 1;
+      if (axis === 0) lat += d; else lng += d;
+    }
+    pts.push([lat / 1e5, lng / 1e5]);
+  }
+  return pts;
+}
+
+function meters(a, b) {
+  const rad = Math.PI / 180;
+  const x = (b[1] - a[1]) * rad * Math.cos(((a[0] + b[0]) / 2) * rad);
+  const y = (b[0] - a[0]) * rad;
+  return Math.sqrt(x * x + y * y) * 6371000;
+}
+
+// Drops the first and last ROUTE_TRIM meters. Returns null if little is left.
+function trimRoute(pts) {
+  const dist = [0];
+  for (let i = 1; i < pts.length; i++) dist.push(dist[i - 1] + meters(pts[i - 1], pts[i]));
+  const total = dist[dist.length - 1];
+  if (total < ROUTE_TRIM * 3) return null;
+  const kept = pts.filter((_, i) => dist[i] >= ROUTE_TRIM && dist[i] <= total - ROUTE_TRIM);
+  return kept.length >= 2 ? kept : null;
+}
+
+function routeFromActivity(a) {
+  const poly = a.map && (a.map.summary_polyline || a.map.polyline);
+  if (!poly) return null;
+  const pts = trimRoute(decodePolyline(poly));
+  return pts && JSON.stringify(pts.map(([la, ln]) => [+la.toFixed(5), +ln.toFixed(5)]));
+}
+
+async function routes() {
+  const weekFrom = periodStart('week', new Date());
+  const [ids] = await redis([['SMEMBERS', 'rc:athletes']]);
+  const cmds = [];
+  for (const id of ids) cmds.push(['HGET', `rc:ath:${id}`, 'name'], ['HGETALL', `rc:runs:${id}`], ['HGETALL', `rc:route:${id}`]);
+  const res = ids.length ? await redis(cmds) : [];
+  const out = [];
+  ids.forEach((id, i) => {
+    const name = res[i * 3];
+    const runs = hashToObject(res[i * 3 + 1]);
+    const paths = hashToObject(res[i * 3 + 2]);
+    for (const [rid, s] of Object.entries(runs)) {
+      if (!paths[rid]) continue;
+      const run = JSON.parse(s);
+      const day = dayKey(new Date(run.start));
+      if (day < weekFrom) continue;
+      out.push({ name, day, miles: +(run.meters / METERS_PER_MILE).toFixed(2), pts: JSON.parse(paths[rid]) });
+    }
+  });
+  return { weekFrom, routes: out };
+}
+
 // ---- Strava ----
 
 async function stravaToken(params) {
@@ -245,15 +317,20 @@ function runFromActivity(a) {
 async function stravaBackfill(id, access) {
   const after = Math.floor(Date.parse(`${SEASON_START}T00:00:00-07:00`) / 1000);
   const runs = [];
+  const paths = [];
   for (let page = 1; page <= 5; page++) {
     const list = await stravaGet(access, `/athlete/activities?after=${after}&per_page=100&page=${page}`);
     if (!list || !list.length) break;
     for (const a of list) {
       const run = runFromActivity(a);
-      if (run) runs.push(run);
+      if (!run) continue;
+      runs.push(run);
+      const path = routeFromActivity(a);
+      if (path) paths.push(run.id, path);
     }
     if (list.length < 100) break;
   }
+  if (paths.length) await redis([['HSET', `rc:route:${id}`, ...paths]]);
   return saveRuns(id, runs);
 }
 
@@ -341,16 +418,20 @@ async function stravaWebhook(req, res) {
 
   const rid = `strava-${ev.object_id}`;
   if (ev.aspect_type === 'delete') {
-    await redis([['HDEL', `rc:runs:${id}`, rid]]);
+    await redis([['HDEL', `rc:runs:${id}`, rid], ['HDEL', `rc:route:${id}`, rid]]);
     return res.status(200).end();
   }
 
   const access = await stravaAccess(id);
   const a = access && await stravaGet(access, `/activities/${ev.object_id}`);
   // Updates (new distance, changed type, made private) replace the old copy.
-  if (ev.aspect_type === 'update') await redis([['HDEL', `rc:runs:${id}`, rid]]);
+  if (ev.aspect_type === 'update') await redis([['HDEL', `rc:runs:${id}`, rid], ['HDEL', `rc:route:${id}`, rid]]);
   const run = a && a.visibility !== 'only_me' && !a.private ? runFromActivity(a) : null;
-  if (run) await saveRuns(id, [run]);
+  if (run) {
+    const path = routeFromActivity(a);
+    if (path) await redis([['HSET', `rc:route:${id}`, rid, path]]);
+    await saveRuns(id, [run]);
+  }
   return res.status(200).end();
 }
 
@@ -390,6 +471,14 @@ module.exports = async (req, res) => {
     if (op === 'board') {
       const period = ['week', 'month', 'season'].includes(req.query.period) ? req.query.period : 'week';
       return res.json(await board(period));
+    }
+
+    if (op === 'routes') return res.json(await routes());
+
+    if (op === 'strava-resync' && req.method === 'POST') {
+      const access = await stravaAccess(id);
+      if (!access) return res.status(400).json({ error: 'Strava is not connected.' });
+      return res.json(await stravaBackfill(id, access));
     }
 
     if (op === 'me') {

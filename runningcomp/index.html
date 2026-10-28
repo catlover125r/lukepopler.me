@@ -309,7 +309,7 @@
 </head>
 <body>
   <div class="layout">
-    <p class="nav nav-top"><a href="/">Home</a> · <a href="/running">Running heatmap</a></p>
+    <p class="nav nav-top"><a href="/">Home</a> · <a href="heatmap/">Heatmap</a></p>
 
     <div class="col-main">
       <h1>Running <span>Comp</span></h1>
@@ -331,7 +331,7 @@
         <hr>
         <form id="strava-form">
           <p><label for="team">Team code</label><input id="team" autocomplete="off" required></p>
-          <p><label class="check"><input type="checkbox" id="consent" required> I agree that my runs (date, distance, and time) are shown to the others in this group.</label></p>
+          <p><label class="check"><input type="checkbox" id="consent" required> I agree that my runs (date, distance, time, and route, minus the start and finish) are shown to the others in this group.</label></p>
           <p><button type="submit">Join with Strava</button></p>
           <p class="msg" id="strava-msg"></p>
         </form>

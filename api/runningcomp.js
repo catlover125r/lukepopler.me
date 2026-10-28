@@ -10,9 +10,9 @@
 //
 // Strava (one app, owned by a teammate with a subscription):
 //   POST ?op=strava-start {team, consent} or (Bearer)  -> {url} to Strava's consent screen
-//   GET  ?op=strava-callback                           Strava redirects here after approval
-//   GET  ?op=strava-webhook                            subscription handshake
-//   POST ?op=strava-webhook                            activity create/update/delete events
+//   GET  /api/strava-callback/ (?op=strava-callback)    Strava redirects here after approval
+//   GET  /api/strava-webhook/ (?op=strava-webhook)      subscription handshake
+//   POST /api/strava-webhook/                          activity create/update/delete events
 
 const crypto = require('crypto');
 
@@ -20,7 +20,7 @@ const TZ = 'America/Los_Angeles';
 const SEASON_START = process.env.RC_SEASON_START || '2026-08-01';
 const METERS_PER_MILE = 1609.344;
 const SITE = 'https://lukepopler.me';
-const CALLBACK = `${SITE}/api/runningcomp/?op=strava-callback`;
+const CALLBACK = `${SITE}/api/strava-callback/`;
 const RUN_TYPES = ['Run', 'TrailRun', 'VirtualRun'];
 
 async function redis(commands) {

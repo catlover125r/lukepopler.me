@@ -400,7 +400,7 @@ async function stravaCallback(req, res) {
   } catch (e) {
     console.error(e);
   }
-  return back(`login=${loginToken}&strava=connected`);
+  return back(`login=${encodeURIComponent(loginToken)}&strava=connected`);
 }
 
 async function stravaWebhook(req, res) {

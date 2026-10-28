@@ -132,7 +132,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <script>
     const ORANGE = '#fc4c02';
-    const GRAY = '#8a8a8a';
+    const GRAY = '#b0b0b0';
     const $ = (id) => document.getElementById(id);
     let code = null;
     try { code = localStorage.getItem('rc-code'); } catch (e) {}
@@ -165,7 +165,7 @@
         const on = selected === 'all' || l.day === selected;
         l.line.setStyle(on
           ? { color: ORANGE, opacity: 0.75, weight: 3 }
-          : { color: GRAY, opacity: 0.35, weight: 2 });
+          : { color: GRAY, opacity: 0.6, weight: 2.5 });
         if (on) l.line.bringToFront();
       }
       document.querySelectorAll('.week button').forEach((b) => b.classList.toggle('on', b.dataset.day === selected));

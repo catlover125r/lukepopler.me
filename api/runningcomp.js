@@ -2,7 +2,7 @@
 // One function, routed by ?op=. Storage is the shared Upstash Redis store;
 // every key here starts with "rc:" so it never touches sequoiaasb's keys.
 //
-//   GET  ?op=board&period=week|month|season (Bearer)  leaderboard + recent runs, members only
+//   GET  ?op=board&period=week|month|season (Bearer)  leaderboard with each athlete's runs, members only
 //   POST ?op=join   {first, initial, team, consent}    -> {token, name}
 //   GET  ?op=me     (Bearer)                           -> {name, strava, runs}
 //   POST ?op=runs   (Bearer) {runs:[{id, start, meters, seconds, source}], deleted:[id]}
@@ -169,16 +169,14 @@ async function saveRuns(id, incoming, deleted = []) {
 async function board(period) {
   const now = new Date();
   const from = periodStart(period, now);
-  const weekFrom = periodStart('week', now);
   const [ids] = await redis([['SMEMBERS', 'rc:athletes']]);
-  if (!ids.length) return { period, from, weekFrom, athletes: [], recent: [] };
+  if (!ids.length) return { period, from, athletes: [] };
 
   const cmds = [];
   for (const id of ids) cmds.push(['HGET', `rc:ath:${id}`, 'name'], ['HVALS', `rc:runs:${id}`]);
   const res = await redis(cmds);
 
   const athletes = [];
-  const recent = [];
   ids.forEach((id, i) => {
     const name = res[i * 2];
     if (!name) return;
@@ -192,17 +190,15 @@ async function board(period) {
       runs: inPeriod.length,
       paceSec: meters ? Math.round(seconds / (meters / METERS_PER_MILE)) : null,
       longest: inPeriod.length ? +(Math.max(...inPeriod.map((r) => r.meters)) / METERS_PER_MILE).toFixed(2) : 0,
+      // Each athlete's runs in the period, for the expandable row on the board.
+      list: inPeriod
+        .sort((a, b) => b.start.localeCompare(a.start))
+        .map((r) => ({ start: r.start, miles: +(r.meters / METERS_PER_MILE).toFixed(2), seconds: r.seconds })),
     });
-    // The feed only shows this week's runs (since Monday).
-    for (const r of runs) {
-      if (dayKey(new Date(r.start)) < weekFrom) continue;
-      recent.push({ name, start: r.start, miles: +(r.meters / METERS_PER_MILE).toFixed(2), seconds: r.seconds });
-    }
   });
 
   athletes.sort((a, b) => b.miles - a.miles || a.name.localeCompare(b.name));
-  recent.sort((a, b) => b.start.localeCompare(a.start));
-  return { period, from, weekFrom, athletes, recent: recent.slice(0, 100) };
+  return { period, from, athletes };
 }
 
 // ---- Strava ----

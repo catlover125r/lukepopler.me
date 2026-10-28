@@ -193,6 +193,13 @@
       }
     }
 
+    @media (min-width: 940px) {
+      /* Keep the nav row its natural height when the side column is the taller one. */
+      .layout {
+        grid-template-rows: auto 1fr;
+      }
+    }
+
     @media (max-width: 939px) {
       .col-main {
         order: 2;
@@ -219,7 +226,7 @@
         </p>
         <div id="board"><p class="muted">Loading…</p></div>
 
-        <h2>Recent Runs</h2>
+        <h2>This Week's Runs</h2>
         <hr>
         <ul class="recent" id="recent"></ul>
         <p class="powered">POWERED BY STRAVA</p>
@@ -280,9 +287,10 @@
           <p class="msg" id="run-msg"></p>
         </form>
 
-        <h2>Your Runs</h2>
+        <h2>Your Runs This Week</h2>
         <hr>
         <ul class="recent" id="my-runs"></ul>
+        <p><a class="small" id="toggle-older"></a></p>
       </div>
     </div>
   </div>
@@ -293,6 +301,8 @@
     let period = 'week';
     let code = null;
     let myName = null;
+    let me = null;
+    let showOlder = false;
     try { code = localStorage.getItem('rc-code'); } catch (e) {}
 
     const $ = (id) => document.getElementById(id);
@@ -358,7 +368,7 @@
         }
         $('recent').innerHTML = data.recent.length
           ? data.recent.map((r) => `<li>${esc(r.name)} ran <span class="mi">${r.miles.toFixed(1)} mi</span> at ${pace(Math.round(r.seconds / r.miles))}/mi · <span class="muted">${day(r.start)}</span></li>`).join('')
-          : '<li class="muted">No runs yet.</li>';
+          : '<li class="muted">No runs since Monday.</li>';
       } catch (e) {
         $('board').innerHTML = `<p class="msg">${esc(e.message)}</p>`;
       }
@@ -371,7 +381,7 @@
         return;
       }
       try {
-        const me = await api('me');
+        me = await api('me');
         myName = me.name;
         $('me-name').textContent = me.name;
         $('me-code').textContent = code;
@@ -379,14 +389,23 @@
         $('strava-off').hidden = me.strava;
         $('signed-out').hidden = true;
         $('signed-in').hidden = false;
-        $('my-runs').innerHTML = me.runs.length
-          ? me.runs.map((r) => `<li><span class="mi">${(r.meters / MILE).toFixed(2)} mi</span> · ${day(r.start)} · <span class="muted">${esc(r.source)}</span> · <a class="small" data-del="${esc(r.id)}">delete</a></li>`).join('')
-          : '<li class="muted">No runs yet.</li>';
+        renderMyRuns();
       } catch (e) {
         setCode(null);
         $('login-msg').textContent = e.message;
         loadMe();
       }
+    }
+
+    // Only this week's runs (since Monday) unless older ones are asked for.
+    function renderMyRuns() {
+      const older = me.runs.filter((r) => r.day < me.weekFrom).length;
+      const list = showOlder ? me.runs : me.runs.filter((r) => r.day >= me.weekFrom);
+      $('my-runs').innerHTML = list.length
+        ? list.map((r) => `<li><span class="mi">${(r.meters / MILE).toFixed(2)} mi</span> · ${day(r.start)} · <span class="muted">${esc(r.source)}</span> · <a class="small" data-del="${esc(r.id)}">delete</a></li>`).join('')
+        : '<li class="muted">No runs since Monday.</li>';
+      $('toggle-older').hidden = !older;
+      $('toggle-older').textContent = showOlder ? 'Hide older runs' : `Show older runs (${older})`;
     }
 
     async function refresh() {
@@ -487,6 +506,11 @@
       } catch (err) {
         $('run-msg').textContent = err.message;
       }
+    });
+
+    $('toggle-older').addEventListener('click', () => {
+      showOlder = !showOlder;
+      renderMyRuns();
     });
 
     $('my-runs').addEventListener('click', async (e) => {

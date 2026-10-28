@@ -169,8 +169,9 @@ async function saveRuns(id, incoming, deleted = []) {
 async function board(period) {
   const now = new Date();
   const from = periodStart(period, now);
+  const weekFrom = periodStart('week', now);
   const [ids] = await redis([['SMEMBERS', 'rc:athletes']]);
-  if (!ids.length) return { period, from, athletes: [], recent: [] };
+  if (!ids.length) return { period, from, weekFrom, athletes: [], recent: [] };
 
   const cmds = [];
   for (const id of ids) cmds.push(['HGET', `rc:ath:${id}`, 'name'], ['HVALS', `rc:runs:${id}`]);
@@ -192,12 +193,16 @@ async function board(period) {
       paceSec: meters ? Math.round(seconds / (meters / METERS_PER_MILE)) : null,
       longest: inPeriod.length ? +(Math.max(...inPeriod.map((r) => r.meters)) / METERS_PER_MILE).toFixed(2) : 0,
     });
-    for (const r of runs) recent.push({ name, start: r.start, miles: +(r.meters / METERS_PER_MILE).toFixed(2), seconds: r.seconds });
+    // The feed only shows this week's runs (since Monday).
+    for (const r of runs) {
+      if (dayKey(new Date(r.start)) < weekFrom) continue;
+      recent.push({ name, start: r.start, miles: +(r.meters / METERS_PER_MILE).toFixed(2), seconds: r.seconds });
+    }
   });
 
   athletes.sort((a, b) => b.miles - a.miles || a.name.localeCompare(b.name));
   recent.sort((a, b) => b.start.localeCompare(a.start));
-  return { period, from, athletes, recent: recent.slice(0, 15) };
+  return { period, from, weekFrom, athletes, recent: recent.slice(0, 100) };
 }
 
 // ---- Strava ----
@@ -396,9 +401,12 @@ module.exports = async (req, res) => {
         ['HGETALL', `rc:runs:${id}`],
         ['HGET', `rc:strava:${id}`, 'sid'],
       ]);
-      const list = Object.entries(hashToObject(runs)).map(([rid, s]) => ({ id: rid, ...JSON.parse(s) }));
+      const list = Object.entries(hashToObject(runs)).map(([rid, s]) => {
+        const run = JSON.parse(s);
+        return { id: rid, ...run, day: dayKey(new Date(run.start)) };
+      });
       list.sort((a, b) => b.start.localeCompare(a.start));
-      return res.json({ name, strava: !!sid, runs: list });
+      return res.json({ name, strava: !!sid, weekFrom: periodStart('week', new Date()), runs: list });
     }
 
     if (op === 'runs' && req.method === 'POST') {

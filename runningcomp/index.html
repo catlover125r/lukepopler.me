@@ -326,7 +326,6 @@
         <h2>Your Runs This Week <a class="small" id="edit-runs">edit</a></h2>
         <hr>
         <ul class="recent" id="my-runs"></ul>
-        <p><a class="small" id="toggle-older"></a></p>
       </div>
       <p class="muted" id="board-locked">Only people in the group can see the leaderboard. Join or sign in to see it.</p>
     </div>
@@ -388,7 +387,6 @@
     let boardData = null;
     const expanded = new Set();
     let me = null;
-    let showOlder = false;
     let codeShown = false;
     // Deleting takes "edit", then "delete", then a second tap to confirm.
     let editing = false;
@@ -495,10 +493,9 @@
       }
     }
 
-    // Only this week's runs (since Monday) unless older ones are asked for.
+    // Only this week's runs (since Monday).
     function renderMyRuns() {
-      const older = me.runs.filter((r) => r.day < me.weekFrom).length;
-      const list = showOlder ? me.runs : me.runs.filter((r) => r.day >= me.weekFrom);
+      const list = me.runs.filter((r) => r.day >= me.weekFrom);
       $('my-runs').innerHTML = list.length
         ? list.map((r) => {
             const del = !editing ? ''
@@ -508,8 +505,6 @@
             return `<li><span class="mi">${(r.meters / MILE).toFixed(2)} mi</span> · ${day(r.start)} · <span class="muted">${esc(r.source)}</span>${del}</li>`;
           }).join('')
         : '<li class="muted">No runs since Monday.</li>';
-      $('toggle-older').hidden = !older;
-      $('toggle-older').textContent = showOlder ? 'Hide older runs' : `Show older runs (${older})`;
       $('edit-runs').textContent = editing ? 'done' : 'edit';
     }
 
@@ -636,10 +631,6 @@
     });
 
 
-    $('toggle-older').addEventListener('click', () => {
-      showOlder = !showOlder;
-      renderMyRuns();
-    });
 
     $('edit-runs').addEventListener('click', () => {
       editing = !editing;

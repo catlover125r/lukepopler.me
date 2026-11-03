@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Metronome · Luke Popler</title>
+  <meta name="description" content="A simple metronome.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    button, input, select {
+      font-family: inherit;
+      font-size: 1em;
+      color: #000;
+    }
+
+    button {
+      background: #fff;
+      border: 1px solid #000;
+      padding: 6px 16px;
+      cursor: pointer;
+    }
+
+    button:active {
+      background: #000;
+      color: #fff;
+    }
+
+    .bpm {
+      font-size: 4em;
+      font-weight: bold;
+      margin: 8px 0 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bpm span {
+      font-size: 0.3em;
+      font-weight: normal;
+    }
+
+    input[type=range] {
+      width: 100%;
+      max-width: 400px;
+      accent-color: #000;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin: 12px 0;
+    }
+
+    .dots {
+      display: flex;
+      gap: 10px;
+      margin: 24px 0;
+      min-height: 22px;
+    }
+
+    .dot {
+      width: 18px;
+      height: 18px;
+      border: 1px solid #000;
+      border-radius: 50%;
+    }
+
+    .dot.on {
+      background: #000;
+    }
+
+    #start {
+      font-size: 1.3em;
+      padding: 8px 28px;
+    }
+
+    #copied {
+      font-size: 0.95em;
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <div class="col-main">
+      <p class="nav"><a href="/">Home</a></p>
+
+      <h1>Metronome</h1>
+
+      <p class="bpm"><span id="bpmText"></span></p>
+      <div class="row">
+        <button id="minus" aria-label="Slower">&minus;</button>
+        <input type="range" id="bpm" min="30" max="300" step="1" aria-label="Tempo">
+        <button id="plus" aria-label="Faster">+</button>
+      </div>
+
+      <div class="row">
+        <label for="beats">Beats per bar</label>
+        <select id="beats"></select>
+        <button id="tap">Tap</button>
+      </div>
+
+      <div class="dots" id="dots"></div>
+
+      <p><button id="start">Start</button></p>
+
+      <h2>Share</h2>
+      <hr>
+      <p>Puts your tempo and beats per bar in the link so someone else opens the same setup.</p>
+      <div class="row">
+        <button id="share">Copy link</button>
+        <span id="copied"></span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MIN = 30, MAX = 300;
+    const $ = id => document.getElementById(id);
+    const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+
+    const params = new URLSearchParams(location.search);
+    let bpm = clamp(parseInt(params.get('bpm')) || 120, MIN, MAX);
+    let beats = clamp(parseInt(params.get('beats')) || 4, 1, 12);
+
+    for (let i = 1; i <= 12; i++) {
+      const o = document.createElement('option');
+      o.value = o.textContent = i;
+      $('beats').appendChild(o);
+    }
+
+    function render() {
+      $('bpmText').innerHTML = bpm + ' <span>bpm</span>';
+      $('bpm').value = bpm;
+      $('beats').value = beats;
+      const dots = $('dots');
+      if (dots.children.length !== beats) {
+        dots.innerHTML = '';
+        for (let i = 0; i < beats; i++) {
+          const d = document.createElement('div');
+          d.className = 'dot';
+          dots.appendChild(d);
+        }
+      }
+      $('copied').textContent = '';
+    }
+
+    function setBpm(n) {
+      bpm = clamp(Math.round(n), MIN, MAX);
+      render();
+    }
+
+    $('bpm').addEventListener('input', e => setBpm(+e.target.value));
+    $('minus').addEventListener('click', () => setBpm(bpm - 1));
+    $('plus').addEventListener('click', () => setBpm(bpm + 1));
+    $('beats').addEventListener('change', e => {
+      beats = +e.target.value;
+      if (beat >= beats) beat = 0;
+      render();
+    });
+
+    // Tap tempo: average the last few taps, reset after a 2s gap.
+    let taps = [];
+    $('tap').addEventListener('click', () => {
+      const now = performance.now();
+      if (taps.length && now - taps[taps.length - 1] > 2000) taps = [];
+      taps.push(now);
+      taps = taps.slice(-5);
+      if (taps.length > 1) {
+        const avg = (taps[taps.length - 1] - taps[0]) / (taps.length - 1);
+        setBpm(60000 / avg);
+      }
+    });
+
+    // Audio: schedule clicks slightly ahead on the Web Audio clock so timing stays tight.
+    let ctx = null, timer = null, nextTime = 0, beat = 0, running = false;
+
+    function click(time, accent) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = accent ? 1500 : 1000;
+      gain.gain.setValueAtTime(0.0001, time);
+      gain.gain.exponentialRampToValueAtTime(0.6, time + 0.001);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.05);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(time);
+      osc.stop(time + 0.06);
+    }
+
+    function flash(i, time) {
+      const delay = Math.max(0, (time - ctx.currentTime) * 1000);
+      setTimeout(() => {
+        if (!running) return;
+        [...$('dots').children].forEach((d, j) => d.classList.toggle('on', j === i));
+      }, delay);
+    }
+
+    function schedule() {
+      while (nextTime < ctx.currentTime + 0.1) {
+        click(nextTime, beats > 1 && beat === 0);
+        flash(beat, nextTime);
+        nextTime += 60 / bpm;
+        beat = (beat + 1) % beats;
+      }
+    }
+
+    function start() {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      ctx.resume();
+      running = true;
+      beat = 0;
+      nextTime = ctx.currentTime + 0.05;
+      schedule();
+      timer = setInterval(schedule, 25);
+      $('start').textContent = 'Stop';
+    }
+
+    function stop() {
+      running = false;
+      clearInterval(timer);
+      [...$('dots').children].forEach(d => d.classList.remove('on'));
+      $('start').textContent = 'Start';
+    }
+
+    $('start').addEventListener('click', () => running ? stop() : start());
+    document.addEventListener('keydown', e => {
+      if (e.code === 'Space' && !['INPUT', 'SELECT'].includes(e.target.tagName)) {
+        e.preventDefault();
+        running ? stop() : start();
+      }
+    });
+    // Stop a focused button from also firing its own click on space.
+    document.addEventListener('keyup', e => {
+      if (e.code === 'Space' && e.target.tagName === 'BUTTON') e.preventDefault();
+    });
+
+    $('share').addEventListener('click', async () => {
+      const url = location.origin + location.pathname + '?bpm=' + bpm + '&beats=' + beats;
+      history.replaceState(null, '', url);
+      try {
+        await navigator.clipboard.writeText(url);
+        $('copied').textContent = 'Copied.';
+      } catch {
+        $('copied').textContent = url;
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>

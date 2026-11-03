@@ -7,11 +7,16 @@ Personal site covering Luke's work, activities, and projects.
 ## Pages
 
 - [Home](https://lukepopler.me/): Mathnasium tutoring, 3D Printing and Modeling club, Cross Country & Track, development tools, RunScore, RecovHR, other software projects, and music.
-- [RecovHR](https://lukepopler.me/recovhr): A heart-rate-reserve algorithm for individualized interval recovery.
-- [RunScore](https://lukepopler.me/runscore): A composite index scoring U.S. counties on the strength of their running culture.
-- [Multivariable Calculus](https://lukepopler.me/multi): Class page with syllabus and classwork.
-- [IB History](https://lukepopler.me/IBhistory): Class page with the Internal Assessment.
+- [RecovHR](https://lukepopler.me/recovhr/): A heart-rate-reserve algorithm for individualized interval recovery.
+- [RunScore](https://lukepopler.me/runscore/): A composite index scoring U.S. counties on the strength of their running culture.
+- [Multivariable Calculus](https://lukepopler.me/multi/): Class page with syllabus and classwork.
+- [IB History](https://lukepopler.me/IBhistory/): Class page with the Internal Assessment.
+- [Cross Country & Track](https://lukepopler.me/running/): Heatmap of every run recorded on his COROS watch.
+- [Metronome](https://lukepopler.me/metronome/): A simple metronome with shareable tempo links.
 
 ## Contact
 
 - Email: lukepopler@gmail.com
+- LinkedIn: https://www.linkedin.com/in/luke-popler-a5979b265/
+- GitHub: https://github.com/catlover125r
+- Athletic.net: https://www.athletic.net/profile/LukePopler/feed

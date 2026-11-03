@@ -82,6 +82,10 @@
       background: #000;
     }
 
+    .dot.ready {
+      background: #bbb;
+    }
+
     #start {
       font-size: 1.3em;
       padding: 8px 28px;
@@ -150,6 +154,7 @@
           d.className = 'dot';
           dots.appendChild(d);
         }
+        if (!running) dots.children[0].classList.add('ready');
       }
       $('copied').textContent = '';
     }
@@ -200,7 +205,10 @@
       const delay = Math.max(0, (time - ctx.currentTime) * 1000);
       setTimeout(() => {
         if (!running) return;
-        [...$('dots').children].forEach((d, j) => d.classList.toggle('on', j === i));
+        [...$('dots').children].forEach((d, j) => {
+          d.classList.remove('ready');
+          d.classList.toggle('on', j === i);
+        });
       }, delay);
     }
 
@@ -227,7 +235,10 @@
     function stop() {
       running = false;
       clearInterval(timer);
-      [...$('dots').children].forEach(d => d.classList.remove('on'));
+      [...$('dots').children].forEach((d, j) => {
+        d.classList.remove('on');
+        d.classList.toggle('ready', j === 0);
+      });
       $('start').textContent = 'Start';
     }
 

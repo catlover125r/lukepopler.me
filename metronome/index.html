@@ -33,7 +33,7 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .bpm span {
+    .bpm small {
       font-size: 0.3em;
       font-weight: normal;
     }
@@ -130,7 +130,7 @@
     }
 
     function render() {
-      $('bpmText').innerHTML = bpm + ' <span>bpm</span>';
+      $('bpmText').innerHTML = bpm + ' <small>bpm</small>';
       $('bpm').value = bpm;
       $('beats').value = beats;
       const dots = $('dots');

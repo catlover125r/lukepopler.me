@@ -13,6 +13,7 @@ Personal site covering Luke's work, activities, and projects.
 - [IB History](https://lukepopler.me/IBhistory/): Class page with the Internal Assessment.
 - [Cross Country & Track](https://lukepopler.me/running/): Heatmap of every run recorded on his COROS watch.
 - [Metronome](https://lukepopler.me/metronome/): A simple metronome with shareable tempo links.
+- [Serial Cipher](https://lukepopler.me/encoder/): Encode and decode text with a Mac serial number, entirely in the browser.
 
 ## Contact
 

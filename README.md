@@ -8,6 +8,7 @@ Every page is a folder with its own index.html:
 - `/running` - heatmap of every run from my COROS watch
 - `/runscore` - RunScore paper
 - `/recovhr` - RecovHR paper and calculator
+- `/encoder` - Serial Cipher, encode and decode text with a Mac serial number
 - `/multi` and `/IBhistory` - class pages
 
 The heatmap data comes from a Strava export, built with `_tools/heatmap/build_heatmap.py`.

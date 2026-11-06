@@ -979,7 +979,7 @@ function pageWeb() {
     }
 
     let focused = null, dragNode = null, pan = null, needsDraw = true, alpha = 1;
-    let userView = false, labelOp = 1;   // auto-fit the view until the user pans/zooms
+    let userView = false, labelOp = 1, pinned = null;   // auto-fit the view until the user pans/zooms
     function setFocus(nd) {
       focused = nd;
       if (!nd) {
@@ -992,6 +992,21 @@ function pageWeb() {
       for (const e of nd.edges) { nbr.add(e.na); nbr.add(e.nb); }
       for (const o of nodes) o.g.setAttribute("opacity", nbr.has(o) ? 1 : 0.12);
       for (const e of edges) e.line.setAttribute("stroke-opacity", nd.edges.includes(e) ? 0.85 : 0.04);
+    }
+    function clearFocus() { setFocus(pinned); }
+    function pin(nd) {
+      if (pinned) { pinned.c.setAttribute("stroke", "#ffffff"); pinned.c.setAttribute("stroke-width", 1.5); pinned.t.setAttribute("font-weight", "normal"); }
+      pinned = nd;
+      if (nd) {
+        nd.c.setAttribute("stroke", "#000000"); nd.c.setAttribute("stroke-width", 3);
+        nd.t.setAttribute("font-weight", "bold"); nd.t.setAttribute("opacity", 1);
+        nodeG.appendChild(nd.g);                       // draw on top
+        const R = svg.getBoundingClientRect();
+        const asp = R.width > 0 && R.height > 0 ? R.width / R.height : W / H;
+        vb.w = 360; vb.h = vb.w / asp; vb.x = nd.x - vb.w / 2; vb.y = nd.y - vb.h / 2;
+        userView = true; needsDraw = true;
+      }
+      setFocus(pinned);
     }
     function showNodeTip(nd, ev) {
       webTip.textContent = "";
@@ -1061,7 +1076,7 @@ function pageWeb() {
       const op = Math.max(0, Math.min(1, (1900 - vb.w) / 600));
       if (Math.abs(op - labelOp) > 0.04) {
         labelOp = op;
-        for (const nd of nodes) nd.t.setAttribute("opacity", op.toFixed(2));
+        for (const nd of nodes) if (nd !== pinned) nd.t.setAttribute("opacity", op.toFixed(2));
       }
       svg.setAttribute("viewBox", vb.x + " " + vb.y + " " + vb.w + " " + vb.h);
       for (const nd of nodes) {
@@ -1105,14 +1120,14 @@ function pageWeb() {
       } else {
         const nd = ev.target.__nd;
         if (nd) { if (focused !== nd) setFocus(nd); showNodeTip(nd, ev); }
-        else if (focused) setFocus(null);
+        else if (focused !== pinned) clearFocus();
       }
     });
     svg.addEventListener("pointerup", ev => {
       dragNode = null; pan = null;
       if (svg.hasPointerCapture(ev.pointerId)) svg.releasePointerCapture(ev.pointerId);
     });
-    svg.addEventListener("pointerleave", () => { if (!dragNode && !pan) setFocus(null); });
+    svg.addEventListener("pointerleave", () => { if (!dragNode && !pan) clearFocus(); });
     svg.addEventListener("dblclick", ev => {
       const nd = ev.target.__nd;
       if (nd) location.hash = "#/athlete/" + nd.a.id;
@@ -1131,6 +1146,30 @@ function pageWeb() {
       [...new Set(nodes.map(nd => nd.a.s))].sort().map(s =>
         el("span", null, el("span", { class: "dot", style: "background:" + SCHOOL_COLOR.get(s) }), s)));
     holder.appendChild(el("div", { class: "webwrap" }, svg, legend));
+
+    /* search: highlight one athlete in the graph */
+    const msg = el("span", { class: "note" });
+    const inp = el("input", { type: "text", placeholder: "find an athlete…" });
+    const drop = el("div", { class: "drop", style: "position:absolute;left:0;bottom:30px;top:auto;z-index:60;display:none" });
+    const clearBtn = el("a", { href: "#", onclick: e => { e.preventDefault(); inp.value = ""; msg.textContent = ""; userView = false; pin(null); } }, "clear");
+    inp.addEventListener("input", () => {
+      const q = inp.value.trim().toLowerCase();
+      drop.textContent = ""; drop.style.display = q ? "block" : "none"; msg.textContent = "";
+      if (!q) return;
+      const inGraph = new Map(nodes.map(nd => [nd.a.id, nd]));
+      const hits = [...D.athletes.values()].filter(a => a.g === st.g && a.n.toLowerCase().includes(q))
+        .sort((x, y) => (inGraph.has(y.id) - inGraph.has(x.id)) || x.n.localeCompare(y.n)).slice(0, 8);
+      for (const a of hits) {
+        const nd = inGraph.get(a.id);
+        drop.appendChild(el("a", { href: "#", onclick: e => {
+          e.preventDefault(); drop.style.display = "none"; inp.value = a.n;
+          if (nd) { msg.textContent = ""; pin(nd); }
+          else msg.textContent = a.n + " has no links with these filters. Try fewer minimum meetings, another season, or turn off close finishes only.";
+        } }, el("span", null, a.n), el("span", { class: "k" }, a.s + (nd ? "" : " · not shown"))));
+      }
+    });
+    holder.appendChild(el("div", { class: "controls" },
+      el("span", { class: "searchbox", style: "position:relative" }, inp, drop), clearBtn, msg));
     requestAnimationFrame(frame);
   }
 

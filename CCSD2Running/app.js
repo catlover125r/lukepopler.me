@@ -305,11 +305,6 @@ function pageHome() {
   ], imps, el("a", { href: "#/trends" }, "Biggest in-season drops"));
 
   setPage("",
-    el("h2", null, "CCS Division II Running Reference"),
-    el("p", { class: "sub" },
-      "Every result we hold for the 21 Division II cross-country teams in the CIF Central Coast Section: the " + CUR + " season in full, plus " +
-      YEARS.filter(y => y !== CUR).length + " earlier seasons of league finals, invitationals and CCS Championships on the Crystal Springs course. ",
-      "Times are only compared on the same course and distance. See ", el("a", { href: "#/notes" }, "methodology"), "."),
     stats,
     FC ? el("h3", null, el("a", { href: "#/forecast" }, "CCS Championships forecast →")) : null,
     fcBlock, boards,
@@ -339,11 +334,6 @@ function pageForecast() {
   }
   setPage("Forecast",
     el("h2", null, "CCS Division II forecast"),
-    el("p", { class: "sub" },
-      "Each runner’s projected Crystal Springs time blends their league-final time with their best other " + CUR + " Crystal Springs race, scaled to league-final conditions; " +
-      "20,000 simulated races add individual and whole-team noise. Backtested on the 2024 and 2025 Division II races. Full write-ups: ",
-      el("a", { href: "papers/ccs-d2-boys-forecast.pdf" }, "boys (PDF)"), " · ",
-      el("a", { href: "papers/ccs-d2-girls-forecast.pdf" }, "girls (PDF)"), ". The forecast was generated before the CCS Championships and is not updated by later results."),
     el("div", { class: "controls" }, seg([{ v: "M", label: "Boys" }, { v: "F", label: "Girls" }], st.g, v => { st.g = v; render(); })),
     body);
   render();
@@ -380,7 +370,6 @@ function pageAthletes() {
     countEl.textContent = rows.length + " athletes" + (rows.length > 600 ? " (first 600 shown — narrow the filters)" : "");
   }
   setPage("Athletes", el("h2", null, "Athletes"),
-    el("p", { class: "sub" }, "Every runner from a Division II team who appears in the results we hold, sorted by Crystal Springs time."),
     el("div", { class: "controls" },
       seg([{ v: "M", label: "Boys" }, { v: "F", label: "Girls" }], st.g, v => { st.g = v; pageAthletes(); }),
       el("label", null, "Team "), schoolSel(st.school, v => { st.school = v; render(); }),
@@ -479,9 +468,6 @@ function pageAthlete(id) {
   setPage(a.n,
     el("div", { class: "crumbs" }, el("a", { href: "#/athletes" }, "Athletes"), " › "),
     el("h2", null, a.n),
-    el("p", { class: "sub" }, linkS(a.s), " · " + (a.g === "M" ? "Boy" : "Girl") +
-      (a.cls ? " · Class of " + a.cls : "") + (a.gr && active(a) ? " (grade " + a.gr + " in " + CUR + ")" : "") +
-      " · seasons: " + a.yrs.join(", ")),
     fcBox, prT, career, charts, rivT, logT);
 }
 function ordinal0(n) { return ordinal(n).replace(/^\d+/, ""); }
@@ -494,7 +480,6 @@ function pageTeams() {
     fm: FC ? fcTeam.get("M|" + s) : null, ff: FC ? fcTeam.get("F|" + s) : null }));
   const fcell = f => f ? "#" + f.rank + " · win " + pct(f.t.p1) : "—";
   setPage("Teams", el("h2", null, "Teams"),
-    el("p", { class: "sub" }, "The " + D.schools.length + " CCS Division II teams. Forecast rank is the expected finish order from the simulation."),
     table([
       { h: "Team", cell: r => linkS(r.s) },
       { h: CUR + " athletes", cls: "num", cell: r => String(r.n) },
@@ -601,7 +586,6 @@ function pageMeets() {
     ], list));
   }
   setPage("Meets", el("h2", null, "Meets"),
-    el("p", { class: "sub" }, "Only results from Division II teams are held, so a meet’s counts and places reflect the full race but list D2 finishers only. Earlier seasons include just the Crystal Springs-course meets."),
     el("div", { class: "controls" }, el("label", null, "Season "), select(YEARS.map(y => [y, String(y)]), st.yr, v => { st.yr = v; render(); })),
     holder);
   render();
@@ -613,10 +597,7 @@ function pageMeet(id) {
   const nodes = [];
   if (m.course_id) {
     const c = D.courses.get(m.course_id);
-    nodes.push(el("p", { class: "sub" },
-      el("a", { href: "#/course/" + c.course_id }, c.name), " · " + (m.distance_miles || "?") + " mi · " + (c.terrain || ""),
-      m.weather ? el("span", null, " — " + wxText(m) + (m.weather.windMph != null ? ", wind " + m.weather.windMph + " mph" : "")) : null,
-      m.course_confidence && m.course_confidence !== "high" ? el("span", { class: "note" }, "  (distance confidence: " + m.course_confidence + ")") : null));
+    nodes.push();
     if (m.course_notes) nodes.push(el("p", { class: "note" }, m.course_notes));
   }
   const groups = new Map();
@@ -639,7 +620,6 @@ function pageMeet(id) {
   setPage(m.name + " " + m.year,
     el("div", { class: "crumbs" }, el("a", { href: "#/meets" }, "Meets"), " › "),
     el("h2", null, m.name + (m.year !== CUR ? " " + m.year : "")),
-    el("p", { class: "sub" }, fmtDateY(m.ts) + " · " + m.type + " · places are within the full race; only Division II teams listed"),
     nodes);
 }
 
@@ -650,7 +630,6 @@ function pageCourses() {
     return { c, meets, n: D.xc.filter(r => r.course === c).length };
   }).filter(x => x.meets.length).sort((x, y) => y.n - x.n);
   setPage("Courses", el("h2", null, "Courses"),
-    el("p", { class: "sub" }, "Times are only comparable on the same course at the same distance."),
     table([
       { h: "Course", cell: r => el("a", { href: "#/course/" + r.c.course_id }, r.c.name) },
       { h: "Location", cell: r => r.c.city || "" },
@@ -706,7 +685,6 @@ function pageCourse(cid) {
   setPage(c.name,
     el("div", { class: "crumbs" }, el("a", { href: "#/courses" }, "Courses"), " › "),
     el("h2", null, c.name),
-    el("p", { class: "sub" }, (c.city || "") + " · " + (c.terrain || "") + (c.speed ? " · reputation: " + c.speed : "")),
     c.notes ? el("p", { class: "note" }, c.notes) : null,
     topoCard, meetsT,
     el("div", { class: "controls" }, el("label", null, "Boards for "), yearSel(st.yr, v => { st.yr = v; renderBoards(); }, "All seasons")),
@@ -775,7 +753,6 @@ function pageCompare(idsStr) {
     ], common, "Common races — fastest of the group in bold"));
   }
   setPage("Compare", el("h2", null, "Compare athletes"),
-    el("p", { class: "sub" }, "Pick up to four. Charts overlay only same-course, same-distance marks within one season."),
     pickerHolder, nodes.length ? nodes : el("p", { class: "note" }, sel.length >= 2 ? "No overlapping races yet." : "Add at least two athletes."));
 }
 
@@ -823,7 +800,6 @@ function pageVMeet() {
       pickers.appendChild(document.createTextNode(" "));
     }
     setPage("Virtual meet", el("h2", null, "Virtual meet"),
-      el("p", { class: "sub" }, "Score a hypothetical race from same-course bests. Pick teams, a course and a season (or all seasons for career bests)."),
       el("div", { class: "controls" },
         seg([{ v: "M", label: "Boys" }, { v: "F", label: "Girls" }], st.g, v => { st.g = v; page(); }),
         el("label", null, "Course "), select(cks.map(([ck]) => [ck, courseLabel(ck)]), st.ck, v => { st.ck = v; render(); }),
@@ -889,7 +865,6 @@ function pageTrends() {
     ], cohort, "Division II varsity runners’ Crystal Springs bests by season (held-data runners only; conditions differ by year)"));
   }
   setPage("Trends", el("h2", null, "Trends & analytics"),
-    el("p", { class: "sub" }, "Movement within the " + CUR + " season and against last year, always on the same course."),
     el("div", { class: "controls" }, seg([{ v: "M", label: "Boys" }, { v: "F", label: "Girls" }], st.g, v => { st.g = v; render(); })),
     body);
   render();
@@ -1162,9 +1137,6 @@ function pageWeb() {
   function page() {
     setPage("Rivalry web",
       el("h2", null, "Rivalry web"),
-      el("p", { class: "sub" },
-        "Every bubble is an athlete; a link means the two have repeatedly finished the same race (cross-team only), sized by how often the pair has met. ",
-        "Drag bubbles · drag the background to pan · scroll to zoom · hover for the head-to-head record · double-click to open the athlete."),
       el("div", { class: "controls" },
         seg([{ v: "M", label: "Boys" }, { v: "F", label: "Girls" }], st.g, v => { st.g = v; page(); }),
         el("label", null, "Season "), yearSel(st.season, v => { st.season = v; page(); }),
@@ -1204,7 +1176,7 @@ function pageNotes() {
       el("span", { class: "tag OFF" }, "OFF"), " an off-day: the athlete ran more than about 5.5% slower than their own best on the same course within 35 days that season, and more than 4.5% slower than the typical athlete did at that meet. The model sees only the Division II runners it holds, so it does not try to infer team workouts or partial squads."),
     FC ? [
       el("h3", null, "The CCS forecast"),
-      el("p", null, "Each runner’s form estimate is an even blend of their league-final time and their best other " + CUR + " Crystal Springs race, with the other race scaled to league-final conditions by the upper quartile of athletes who ran both days. Runners without a league final get a 2% allowance. The league-final-to-CCS improvement factor (boys " + FC.M.r0 + ", girls " + FC.F.r0 + ") is the 2024–25 median. Simulated noise is about 2.1% (boys) and 2.3% (girls) per runner plus a shared team term, drawn from a heavy-tailed t distribution; 20,000 simulated races, fixed seed. Lineup choices that a coach would know about (for example which Sequoia runners are racing) are set by hand in the model. Written reports: ",
+      el("p", null, "Each runner’s form estimate is an even blend of their league-final time and their best other " + CUR + " Crystal Springs race, with the other race scaled to league-final conditions by the upper quartile of athletes who ran both days. Runners without a league final get a 2% allowance. The league-final-to-CCS improvement factor (boys " + FC.M.r0 + ", girls " + FC.F.r0 + ") is the 2024–25 median. Simulated noise is about 2.1% (boys) and 2.3% (girls) per runner plus a shared team term, drawn from a heavy-tailed t distribution; 20,000 simulated races, fixed seed. Lineup choices that a coach would know about (for example which Sequoia runners are racing) are set by hand in the model. The forecast is a snapshot made before the CCS Championships and is not updated by later results. Written reports: ",
         el("a", { href: "papers/ccs-d2-boys-forecast.pdf" }, "boys"), ", ",
         el("a", { href: "papers/ccs-d2-girls-forecast.pdf" }, "girls"), ", and the ",
         el("a", { href: "papers/scval-champs-time-audit.pdf" }, "SCVAL Championships time audit"), "."),

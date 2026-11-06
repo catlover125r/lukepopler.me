@@ -6,6 +6,7 @@ Every page is a folder with its own index.html:
 
 - `/` - home page
 - `/running` - heatmap of every run from my COROS watch
+- `/CCSD2Running` - CCS Division II cross country results and forecast (built from the CCSD2Running project)
 - `/runscore` - RunScore paper
 - `/recovhr` - RecovHR paper and calculator
 - `/Cipher` - Serial Cipher, encode and decode text with a Mac serial number

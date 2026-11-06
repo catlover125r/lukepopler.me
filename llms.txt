@@ -12,6 +12,7 @@ Personal site covering Luke's work, activities, and projects.
 - [Multivariable Calculus](https://lukepopler.me/multi/): Class page with syllabus and classwork.
 - [IB History](https://lukepopler.me/IBhistory/): Class page with the Internal Assessment.
 - [Cross Country & Track](https://lukepopler.me/running/): Heatmap of every run recorded on his COROS watch.
+- [CCS D2 Running Reference](https://lukepopler.me/CCSD2Running/): Results, progressions and a championship forecast for the 21 CCS Division II cross country teams.
 - [Metronome](https://lukepopler.me/metronome/): A simple metronome with shareable tempo links.
 - [Serial Cipher](https://lukepopler.me/Cipher/): Encode and decode text with a Mac serial number, entirely in the browser.
 

@@ -1003,7 +1003,7 @@ function pageWeb() {
         nodeG.appendChild(nd.g);                       // draw on top
         const R = svg.getBoundingClientRect();
         const asp = R.width > 0 && R.height > 0 ? R.width / R.height : W / H;
-        vb.w = 360; vb.h = vb.w / asp; vb.x = nd.x - vb.w / 2; vb.y = nd.y - vb.h / 2;
+        vb.w = 650; vb.h = vb.w / asp; vb.x = nd.x - vb.w / 2; vb.y = nd.y - vb.h / 2;
         userView = true; needsDraw = true;
       }
       setFocus(pinned);

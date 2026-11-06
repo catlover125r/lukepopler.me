@@ -15,6 +15,7 @@ Personal site covering Luke's work, activities, and projects.
 - [CCS D2 Running Reference](https://lukepopler.me/CCSD2Running/): Results, progressions and a championship forecast for the 21 CCS Division II cross country teams.
 - [Metronome](https://lukepopler.me/metronome/): A simple metronome with shareable tempo links.
 - [Serial Cipher](https://lukepopler.me/Cipher/): Encode and decode text with a Mac serial number, entirely in the browser.
+- [QR Code](https://lukepopler.me/qrcode/): Simple QR code generator with an optional logo in the middle, entirely in the browser.
 
 ## Contact
 

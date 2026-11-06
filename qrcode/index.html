@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QR Code</title>
+  <meta name="description" content="A simple QR code generator with an optional logo in the middle. Runs entirely in your browser.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <style>
+    body {
+      margin: 72px 0 40px;
+      font-family: Georgia, "Times New Roman", Times, serif;
+      color: #000;
+      background: #fff;
+    }
+    .layout { max-width: 640px; margin: 0 auto; padding: 0 20px; }
+    h1 { font-size: 3em; margin: 0 0 4px; }
+    hr { margin: 4px 0 12px; border: none; border-top: 1px solid #000; }
+    p { margin: 0 0 12px; }
+    a, a:visited { color: #000; }
+    input[type="text"] {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      font: inherit;
+      color: #000;
+      background: #fff;
+      border: 1px solid #000;
+      border-radius: 0;
+      padding: 8px;
+      margin-bottom: 12px;
+    }
+    input:focus { outline: 2px solid #000; outline-offset: 1px; }
+    button {
+      font: inherit;
+      color: #000;
+      background: #fff;
+      border: 1px solid #000;
+      border-radius: 0;
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+    button:hover { background: #000; color: #fff; }
+    .row { margin-bottom: 16px; }
+    .note { font-size: 0.9em; }
+    canvas { display: block; width: 100%; max-width: 360px; height: auto; border: 1px solid #000; margin: 16px 0; image-rendering: pixelated; }
+    #out[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <h1>QR Code</h1>
+    <hr>
+    <input type="text" id="text" placeholder="Link or text" autofocus>
+    <div class="row">
+      <button id="pick" type="button">Add logo</button>
+      <button id="clear" type="button" hidden>Remove logo</button>
+      <input type="file" id="file" accept="image/*" hidden>
+    </div>
+    <div id="out" hidden>
+      <canvas id="c" width="1024" height="1024"></canvas>
+      <button id="dl" type="button">Download PNG</button>
+    </div>
+    <p class="note" style="margin-top:24px">Runs entirely in your browser. Nothing is uploaded.</p>
+  </div>
+  <script src="qrcode.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const text = $('text'), canvas = $('c'), ctx = canvas.getContext('2d');
+    let logo = null;
+
+    function draw() {
+      const value = text.value;
+      $('out').hidden = !value;
+      if (!value) return;
+      const qr = qrcode(0, 'H');
+      qr.addData(value, 'Byte');
+      qr.make();
+      const n = qr.getModuleCount(), quiet = 4, size = canvas.width;
+      const cell = Math.floor(size / (n + quiet * 2));
+      const off = Math.floor((size - cell * n) / 2);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = '#000';
+      for (let r = 0; r < n; r++)
+        for (let c = 0; c < n; c++)
+          if (qr.isDark(r, c)) ctx.fillRect(off + c * cell, off + r * cell, cell, cell);
+      if (logo) {
+        const box = Math.round(n * cell * 0.22);
+        const pad = Math.round(box * 0.12);
+        const x = Math.round((size - box) / 2), y = x;
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(x - pad, y - pad, box + pad * 2, box + pad * 2);
+        const s = Math.min(box / logo.width, box / logo.height);
+        const w = logo.width * s, h = logo.height * s;
+        ctx.drawImage(logo, (size - w) / 2, (size - h) / 2, w, h);
+      }
+    }
+
+    text.addEventListener('input', draw);
+    $('pick').onclick = () => $('file').click();
+    $('file').onchange = e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const img = new Image();
+      img.onload = () => { logo = img; $('clear').hidden = false; draw(); };
+      img.src = URL.createObjectURL(f);
+    };
+    $('clear').onclick = () => { logo = null; $('file').value = ''; $('clear').hidden = true; draw(); };
+    $('dl').onclick = () => {
+      const a = document.createElement('a');
+      a.download = 'qrcode.png';
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    };
+  </script>
+</body>
+</html>

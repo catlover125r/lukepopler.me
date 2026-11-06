@@ -132,7 +132,7 @@ function table(cols, rows, caption) {
         .forEach(([tre]) => tb.appendChild(tre));
     });
   });
-  return t;
+  return el("div", { class: "tw" }, t);
 }
 function chartCard(title, sub) {
   const body = el("div");
@@ -994,17 +994,19 @@ function pageWeb() {
       for (const e of edges) e.line.setAttribute("stroke-opacity", nd.edges.includes(e) ? 0.85 : 0.04);
     }
     function clearFocus() { setFocus(pinned); }
-    function pin(nd) {
+    function pin(nd, zoom = true) {
       if (pinned) { pinned.c.setAttribute("stroke", "#ffffff"); pinned.c.setAttribute("stroke-width", 1.5); pinned.t.setAttribute("font-weight", "normal"); }
       pinned = nd;
       if (nd) {
         nd.c.setAttribute("stroke", "#000000"); nd.c.setAttribute("stroke-width", 3);
         nd.t.setAttribute("font-weight", "bold"); nd.t.setAttribute("opacity", 1);
         nodeG.appendChild(nd.g);                       // draw on top
-        const R = svg.getBoundingClientRect();
-        const asp = R.width > 0 && R.height > 0 ? R.width / R.height : W / H;
-        vb.w = 650; vb.h = vb.w / asp; vb.x = nd.x - vb.w / 2; vb.y = nd.y - vb.h / 2;
-        userView = true; needsDraw = true;
+        if (zoom) {
+          const R = svg.getBoundingClientRect();
+          const asp = R.width > 0 && R.height > 0 ? R.width / R.height : W / H;
+          vb.w = 650; vb.h = vb.w / asp; vb.x = nd.x - vb.w / 2; vb.y = nd.y - vb.h / 2;
+          userView = true; needsDraw = true;
+        }
       }
       setFocus(pinned);
     }
@@ -1101,14 +1103,38 @@ function pageWeb() {
       const p = pt.matrixTransform(svg.getScreenCTM().inverse());
       return { x: p.x, y: p.y };
     }
+    const ptrs = new Map();
+    let pinchD = 0, tap = null;
+    const pdist = () => { const [p, q] = [...ptrs.values()]; return Math.hypot(p.x - q.x, p.y - q.y) || 1; };
+    function zoomAt(cx, cy, k) {
+      const p = toWorld({ clientX: cx, clientY: cy });
+      k = Math.max(200 / vb.w, Math.min(4000 / vb.w, k));
+      vb.x = p.x - (p.x - vb.x) * k; vb.y = p.y - (p.y - vb.y) * k;
+      vb.w *= k; vb.h *= k;
+      userView = true; needsDraw = true;
+    }
     svg.addEventListener("pointerdown", ev => {
-      const nd = ev.target.__nd;
-      if (nd) { dragNode = nd; webTip.style.display = "none"; alpha = Math.max(alpha, 0.25); }
-      else pan = toWorld(ev);   // world-space anchor to keep under the cursor
+      ptrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (ptrs.size === 2) {                    // two fingers: pinch-zoom
+        dragNode = null; pan = null; tap = null; pinchD = pdist();
+      } else {
+        const nd = ev.target.__nd;
+        tap = { x: ev.clientX, y: ev.clientY, nd };
+        if (nd) { dragNode = nd; webTip.style.display = "none"; alpha = Math.max(alpha, 0.25); }
+        else pan = toWorld(ev);   // world-space anchor to keep under the cursor
+      }
       svg.setPointerCapture(ev.pointerId);
       ev.preventDefault();
     });
     svg.addEventListener("pointermove", ev => {
+      if (ptrs.has(ev.pointerId)) ptrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (ptrs.size === 2) {
+        const d = pdist(), [p, q] = [...ptrs.values()];
+        zoomAt((p.x + q.x) / 2, (p.y + q.y) / 2, pinchD / d);
+        pinchD = d;
+        return;
+      }
+      if (tap && Math.hypot(ev.clientX - tap.x, ev.clientY - tap.y) > 8) tap = null;
       if (dragNode) {
         const p = toWorld(ev);
         dragNode.x = p.x; dragNode.y = p.y;
@@ -1124,9 +1150,17 @@ function pageWeb() {
       }
     });
     svg.addEventListener("pointerup", ev => {
-      dragNode = null; pan = null;
+      ptrs.delete(ev.pointerId);
+      if (ev.pointerType !== "mouse" && tap && ptrs.size === 0) {   // touch tap
+        if (tap.nd) {
+          if (pinned === tap.nd) location.hash = "#/athlete/" + tap.nd.a.id;   // second tap opens the athlete
+          else { pin(tap.nd, false); showNodeTip(tap.nd, ev); webTip.appendChild(el("div", { class: "tt-x" }, "tap again to open")); }
+        } else { pin(null); webTip.style.display = "none"; }
+      }
+      tap = null; dragNode = null; pan = null; pinchD = 0;
       if (svg.hasPointerCapture(ev.pointerId)) svg.releasePointerCapture(ev.pointerId);
     });
+    svg.addEventListener("pointercancel", ev => { ptrs.delete(ev.pointerId); tap = null; dragNode = null; pan = null; });
     svg.addEventListener("pointerleave", () => { if (!dragNode && !pan) clearFocus(); });
     svg.addEventListener("dblclick", ev => {
       const nd = ev.target.__nd;
@@ -1134,12 +1168,7 @@ function pageWeb() {
     });
     svg.addEventListener("wheel", ev => {
       ev.preventDefault();
-      const p = toWorld(ev);
-      const k = Math.max(200 / vb.w, Math.min(4000 / vb.w, ev.deltaY > 0 ? 1.12 : 1 / 1.12));
-      vb.x = p.x - (p.x - vb.x) * k;
-      vb.y = p.y - (p.y - vb.y) * k;
-      vb.w *= k; vb.h *= k;
-      userView = true; needsDraw = true;
+      zoomAt(ev.clientX, ev.clientY, ev.deltaY > 0 ? 1.12 : 1 / 1.12);
     }, { passive: false });
 
     const legend = el("div", { class: "weblegend" },

@@ -163,4 +163,32 @@ footer.site { margin-top: 36px; padding-top: 10px; border-top: 1px solid #000; c
 }
 
 table.data td.num, table.data td a, table.data th { white-space: nowrap; }
-@media (max-width: 700px) { table.data { display: block; overflow-x: auto; } }
+.tw { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+html { -webkit-text-size-adjust: 100%; }
+.cols > div { flex-basis: 280px; }
+
+@media (max-width: 700px) {
+  body { margin: 16px 0 28px; font-size: 15px; }
+  .wrap { padding: 0 14px; }
+  header.site h1 { font-size: 1.7em; }
+  header.site .back { margin-bottom: 8px; }
+  nav.main { gap: 6px 14px; margin-top: 10px; padding: 8px 0; }
+  nav.main a { padding: 3px 0; }
+  nav.main .spacer { display: none; }
+  nav.main .searchbox { flex: 1 1 100%; }
+  .searchbox input { width: 100%; }
+  .searchbox .drop { left: 0; right: 0; min-width: 0; }
+  h2 { font-size: 1.2em; }
+  .cols { gap: 8px; display: block; }
+  .cols > div { flex-basis: auto; }
+  table.data { font-size: 0.85em; }
+  table.data td, table.data th { padding: 5px 6px; }
+  .controls { gap: 8px 12px; }
+  .controls select, .controls input[type=text], .searchbox input { font-size: 16px; padding: 5px 6px; }
+  .controls .seg button { padding: 6px 16px; font-size: 1em; }
+  .controls .chk { flex: 1 1 100%; }
+  .statrow { gap: 8px 22px; }
+  .webwrap svg { height: 58vh; min-height: 320px; }
+  .chartcard .chead { font-size: 0.95em; }
+  footer.site { font-size: 0.8em; }
+}

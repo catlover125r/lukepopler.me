@@ -16,6 +16,7 @@ Personal site covering Luke's work, activities, and projects.
 - [Metronome](https://lukepopler.me/metronome/): A simple metronome with shareable tempo links.
 - [Serial Cipher](https://lukepopler.me/Cipher/): Encode and decode text with a Mac serial number, entirely in the browser.
 - [QR Code](https://lukepopler.me/qrcode/): Simple QR code generator with an optional logo in the middle, entirely in the browser.
+- [Movies](https://lukepopler.me/movies/): Searchable list of his movie collection.
 
 ## Contact
 

@@ -100,7 +100,7 @@
     <div class="narrow">
       <h1>NXF</h1>
       <p class="sub">National Cross Fantasy</p>
-      <p>A snake draft for the 2026 NCAA Division I Cross Country Championships, Saturday, November 21, in Terre Haute. <span id="lockline"></span></p>
+      <p id="intro">A snake draft for the 2026 NCAA Division I Cross Country Championships, Saturday, November 21, in Terre Haute. <span id="lockline"></span></p>
       <p class="nav" id="nav"></p>
     </div>
     <div id="app"><p class="muted">Loading…</p></div>
@@ -156,6 +156,8 @@
   }
 
   function renderNav() {
+    // The intro line is hidden on the Draft tab.
+    $('#intro').hidden = !!S.auth && S.tab === 'draft';
     if (!S.auth) { $('#nav').innerHTML = ''; return; }
     const tabs = [['draft', 'Draft'], ['standings', 'Standings'], ['research', 'Research']];
     $('#nav').innerHTML = tabs.map(([k, l]) => `<a href="#" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</a>`).join(' · ')

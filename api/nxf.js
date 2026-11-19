@@ -10,6 +10,7 @@
 //   POST ?op=draft-start (Bearer, commissioner) randomizes the order and opens the draft
 //   POST ?op=pick   (Bearer) {runner}           make your pick when you're on the clock
 //   POST ?op=champs (Bearer) {menTeam, womenTeam}
+//   POST ?op=order  (Bearer) {race, ids}          your private draft order for one race; ids: null resets it
 //   POST ?op=user   (x-admin-key) {username, name, password}   create or reset an account
 //   POST ?op=draft-reset (x-admin-key)          wipe the draft and everyone's picks
 //   GET  ?op=results                           current results
@@ -217,6 +218,7 @@ async function board(me) {
       you: username === me,
       picks,
       places: sc.places,
+      order: username === me ? m.order || {} : undefined,
       menTeam: showChamps ? m.menTeam || '' : null,
       womenTeam: showChamps ? m.womenTeam || '' : null,
       total: sc.total,
@@ -318,6 +320,26 @@ module.exports = async (req, res) => {
       if (!json) return res.status(404).json({ error: 'Account not found.' });
       const m = JSON.parse(json);
       Object.assign(m, { menTeam, womenTeam, updated: Date.now() });
+      await redis([['HSET', USERS, me, JSON.stringify(m)]]);
+      return res.json({ ok: true });
+    }
+
+    if (op === 'order' && req.method === 'POST') {
+      const me = await authed(req);
+      if (!me) return res.status(401).json({ error: 'Log in first.' });
+      const b = await readBody(req);
+      const race = b.race === 'women' ? 'women' : b.race === 'men' ? 'men' : null;
+      if (!race) return res.status(400).json({ error: 'Bad race.' });
+      let ids = null;
+      if (b.ids != null) {
+        if (!Array.isArray(b.ids)) return res.status(400).json({ error: 'Bad order.' });
+        ids = [...new Set(b.ids.map(String))].filter((id) => BY_ID[id] && BY_ID[id].race === race);
+      }
+      const [json] = await redis([['HGET', USERS, me]]);
+      if (!json) return res.status(404).json({ error: 'Account not found.' });
+      const m = JSON.parse(json);
+      m.order = m.order || {};
+      if (ids) m.order[race] = ids; else delete m.order[race];
       await redis([['HSET', USERS, me, JSON.stringify(m)]]);
       return res.json({ ok: true });
     }

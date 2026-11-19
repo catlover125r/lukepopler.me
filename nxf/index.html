@@ -242,7 +242,7 @@
       }).join('');
       rows += `<tr><td class="rd">${rd}<span class="dir">${rd % 2 ? '→' : '←'}</span></td>${tds}</tr>`;
     }
-    return `<div class="board-wrap"><table class="board"><thead><tr><th></th>${d.order.map((u, i) => `<th class="${u === S.auth.username ? 'me' : ''}">${i + 1}. ${esc(first(u))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+    return `<div class="board-wrap"><table class="board"><thead><tr><th style="width:2.4em"></th>${d.order.map((u, i) => `<th class="${u === S.auth.username ? 'me' : ''}">${i + 1}. ${esc(first(u))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
   function renderDraft() {

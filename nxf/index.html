@@ -84,16 +84,16 @@
     /* flip clock */
     .flipclock { margin: 24px 0 8px; }
     .flip-label { margin: 0 0 10px; font-size: 1.1em; }
-    .flips { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; }
-    .unit { display: inline-flex; gap: 3px; position: relative; padding-bottom: 20px; }
+    .flips { display: flex; gap: 11px; flex-wrap: wrap; margin-bottom: 10px; }
+    .unit { display: inline-flex; gap: 2px; position: relative; padding-bottom: 18px; }
     .unit small { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: 0.75em; color: #666; }
-    .flip { position: relative; width: 44px; height: 64px; perspective: 300px; font: bold 46px/64px Georgia, "Times New Roman", serif; color: #fff; }
-    .flip .half { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; background: #000; }
-    .flip .half b { display: block; height: 64px; text-align: center; font-weight: bold; }
-    .flip .top, .flip .ftop { top: 0; border-radius: 4px 4px 0 0; }
-    .flip .bottom, .flip .fbottom { bottom: 0; border-radius: 0 0 4px 4px; }
-    .flip .bottom b, .flip .fbottom b { margin-top: -32px; }
-    .flip .top, .flip .ftop { border-bottom: 1px solid #333; }
+    .flip { position: relative; width: 35px; height: 51px; perspective: 240px; font: bold 37px/51px Georgia, "Times New Roman", serif; color: #000; }
+    .flip .half { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; background: #fff; border: 1px solid #000; box-sizing: border-box; }
+    .flip .half b { display: block; height: 51px; margin-left: -1px; margin-right: -1px; text-align: center; font-weight: bold; }
+    .flip .top, .flip .ftop { top: 0; border-radius: 3px 3px 0 0; border-bottom-color: #999; }
+    .flip .top b, .flip .ftop b { margin-top: -1px; }
+    .flip .bottom, .flip .fbottom { bottom: 0; border-radius: 0 0 3px 3px; border-top: none; }
+    .flip .bottom b, .flip .fbottom b { margin-top: -25.5px; }
     .flip .ftop { transform-origin: 50% 100%; backface-visibility: hidden; z-index: 2; visibility: hidden; }
     .flip .fbottom { transform-origin: 50% 0; backface-visibility: hidden; z-index: 2; transform: rotateX(90deg); visibility: hidden; }
     .flip.go .ftop { visibility: visible; animation: flipTop 0.3s ease-in forwards; }
@@ -102,9 +102,9 @@
     @keyframes flipBottom { from { transform: rotateX(90deg); } to { transform: rotateX(0); } }
     @media (max-width: 480px) {
       .flips { gap: 8px; }
-      .flip { width: 34px; height: 50px; font-size: 36px; line-height: 50px; }
-      .flip .half b { height: 50px; }
-      .flip .bottom b, .flip .fbottom b { margin-top: -25px; }
+      .flip { width: 27px; height: 40px; font-size: 29px; line-height: 40px; }
+      .flip .half b { height: 40px; }
+      .flip .bottom b, .flip .fbottom b { margin-top: -20px; }
     }
     .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .filters { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; }

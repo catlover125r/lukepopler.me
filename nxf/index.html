@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NXF · Luke Popler</title>
-  <meta name="description" content="Fantasy cross country for the 2026 NCAA Division I Championships.">
+  <meta name="description" content="National Cross Fantasy: a snake draft for the 2026 NCAA Division I Cross Country Championships.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <style>
@@ -16,7 +16,8 @@
     }
     .layout { max-width: 1320px; margin: 0 auto; padding: 0 20px; }
     .narrow { max-width: 640px; }
-    h1 { font-size: 3em; margin: 0 0 4px; }
+    h1 { font-size: 3em; margin: 0; }
+    .sub { font-size: 1.3em; font-style: italic; margin: 0 0 16px; }
     h2 { font-size: 1.1em; margin: 32px 0 4px; }
     hr { margin: 4px 0 12px; border: none; border-top: 1px solid #000; }
     p { margin: 0 0 12px; }
@@ -26,13 +27,13 @@
     .muted { color: #666; font-size: 0.9em; }
     .err { color: #b00; }
 
-    input[type="text"], input[type="password"], input[type="search"], select {
+    input[type="text"], input[type="password"], input[type="search"], select, textarea {
       display: block; width: 100%; box-sizing: border-box;
       font: inherit; color: #000; background: #fff;
       border: 1px solid #000; border-radius: 0; padding: 8px; margin-bottom: 12px;
     }
     select { appearance: none; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z'/%3E%3C/svg%3E") no-repeat right 10px center; padding-right: 28px; }
-    input:focus, select:focus { outline: 2px solid #000; outline-offset: 1px; }
+    input:focus, select:focus, textarea:focus { outline: 2px solid #000; outline-offset: 1px; }
     label { display: block; font-size: 0.9em; margin-bottom: 4px; }
     button {
       font: inherit; color: #000; background: #fff;
@@ -40,7 +41,7 @@
     }
     button:hover:not(:disabled) { background: #000; color: #fff; }
     button:disabled { color: #aaa; border-color: #ccc; cursor: default; }
-    button.small { padding: 2px 8px; font-size: 0.9em; min-width: 2.2em; }
+    button.small { padding: 2px 10px; font-size: 0.9em; }
 
     table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
     th { text-align: left; font-weight: normal; font-size: 0.85em; border-bottom: 1px solid #000; padding: 0 8px 4px 0; }
@@ -48,13 +49,27 @@
     th.r, td.r { text-align: right; }
     td.act { width: 1%; white-space: nowrap; text-align: right; padding-right: 0; }
     td.rank { width: 1.6em; color: #888; }
-    tr.tier td { border-bottom: 1px solid #000; padding-top: 18px; font-weight: bold; }
-    tr.picked td { background: #f3f3f3; }
-    tr.off td { color: #aaa; }
     tr.me td { background: #f3f3f3; }
     tr.team { cursor: pointer; }
     tr.detail td { padding-top: 0; }
     .school { color: #666; font-size: 0.9em; }
+
+    /* "on the clock" callout: a plain black box, the one loud thing on the page */
+    .clock { border: 2px solid #000; padding: 12px 14px; margin: 0 0 16px; }
+    .clock.you { background: #000; color: #fff; }
+    .clock p { margin: 0; }
+    .clock .big { font-size: 1.25em; font-weight: bold; }
+
+    /* draft board: rounds down, teams across */
+    .board-wrap { overflow-x: auto; }
+    table.board { min-width: 520px; table-layout: fixed; }
+    table.board th { font-size: 0.85em; }
+    table.board th.me { font-weight: bold; }
+    table.board td { font-size: 0.85em; line-height: 1.3; padding: 6px 6px 6px 0; }
+    table.board td.rd { width: 2.2em; color: #888; }
+    table.board td.now { outline: 2px solid #000; outline-offset: -2px; padding-left: 4px; }
+    table.board td.mine { background: #f3f3f3; }
+    .dir { color: #888; }
 
     .picks { list-style: none; padding: 0; margin: 0; font-size: 0.9em; }
     .picks li { margin: 0 0 6px; }
@@ -63,11 +78,10 @@
     .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .filters { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; }
     .filters input { margin: 0; flex: 1; min-width: 160px; }
-    .field-scroll { max-height: 720px; overflow-y: auto; }
+    .field-scroll { max-height: 760px; overflow-y: auto; }
 
     @media (min-width: 940px) {
-      .split { display: grid; grid-template-columns: 560px 1fr; column-gap: 48px; align-items: start; }
-      .split > section:last-child h2:first-child { margin-top: 32px; }
+      .split { display: grid; grid-template-columns: 600px 1fr; column-gap: 48px; align-items: start; }
     }
     @media (max-width: 480px) {
       .two { grid-template-columns: 1fr; gap: 0; }
@@ -79,13 +93,11 @@
   <div class="layout">
     <div class="narrow">
       <h1>NXF</h1>
-      <p>Fantasy cross country for the 2026 NCAA Division I Championships, Saturday, November 21, at the LaVern Gibson course in Terre Haute. <span id="lockline"></span></p>
+      <p class="sub">National Cross Fantasy</p>
+      <p>A snake draft for the 2026 NCAA Division I Cross Country Championships, Saturday, November 21, in Terre Haute. <span id="lockline"></span></p>
       <p class="nav" id="nav"></p>
     </div>
-    <div id="app"><p class="muted">Loading the field…</p></div>
-    <div class="narrow">
-      <p class="muted" style="margin-top:40px">Prices are my own estimates of how each runner has raced this fall, not an official ranking. Not affiliated with the NCAA. <a href="/">lukepopler.me</a></p>
-    </div>
+    <div id="app"><p class="muted">Loading…</p></div>
   </div>
 
 <script>
@@ -101,9 +113,9 @@
 
   const S = {
     field: null, byId: {}, auth: store.get('nxf.auth'), board: null,
-    tab: store.get('nxf.tab') || 'team',
-    picks: [], menTeam: '', womenTeam: '', dirty: false,
-    filter: 'all', q: '', open: null, msg: '',
+    tab: store.get('nxf.tab2') || 'draft',
+    filter: 'all', q: '', open: null, msg: '', busy: false,
+    champs: null, champsDirty: false,
   };
 
   async function api(op, { method = 'GET', body, headers = {} } = {}) {
@@ -118,27 +130,29 @@
 
   const meet = () => S.field.meet;
   const isLocked = () => Date.now() >= Date.parse(meet().lock);
-  const cost = (ids) => ids.reduce((s, id) => s + (S.byId[id]?.price || 0), 0);
-  const counts = (ids) => { const men = ids.filter((id) => S.byId[id]?.race === 'men').length; return { men, women: ids.length - men }; };
   const ord = (n) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
-  const race = (r) => (r.race === 'men' ? "Men's 10K" : "Women's 6K");
+  const nameOf = (u) => S.board?.members.find((m) => m.username === u)?.name || u;
+  const first = (u) => (u === S.auth?.username ? 'You' : nameOf(u).split(' ')[0]);
+  const me = () => S.board.members.find((m) => m.you);
+  const D = () => S.board.draft;
+  const taken = () => new Set(D().picks.map((p) => p.runner));
 
   function renderLock() {
     const lock = new Date(meet().lock);
     const left = lock - Date.now();
     const when = lock.toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
-    if (left <= 0) { $('#lockline').textContent = 'Picks are locked.'; return; }
+    if (left <= 0) { $('#lockline').textContent = 'The races have started.'; return; }
     const d = Math.floor(left / 864e5), h = Math.floor(left / 36e5) % 24, m = Math.floor(left / 6e4) % 60;
-    $('#lockline').textContent = `Picks lock ${when}, in ${d ? d + 'd ' : ''}${h}h ${m}m.`;
+    $('#lockline').textContent = `The draft has to finish before ${when}, ${d ? d + 'd ' : ''}${h}h ${m}m from now.`;
   }
 
   function renderNav() {
     if (!S.auth) { $('#nav').innerHTML = ''; return; }
-    const tabs = [['team', 'My team'], ['standings', 'Standings'], ['rules', 'How it works']];
+    const tabs = [['draft', 'Draft'], ['standings', 'Standings'], ['rules', 'How it works']];
     $('#nav').innerHTML = tabs.map(([k, l]) => `<a href="#" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</a>`).join(' · ')
       + ` · <a href="#" id="logout">Sign out (${esc(S.auth.username)})</a>`;
     $('#nav').querySelectorAll('[data-tab]').forEach((a) => a.addEventListener('click', (e) => {
-      e.preventDefault(); S.tab = a.dataset.tab; store.set('nxf.tab', S.tab); renderApp();
+      e.preventDefault(); S.tab = a.dataset.tab; store.set('nxf.tab2', S.tab); renderApp();
     }));
     $('#logout').addEventListener('click', (e) => { e.preventDefault(); store.del('nxf.auth'); S.auth = null; renderLogin(); });
   }
@@ -146,6 +160,7 @@
   // ---------- sign in ----------
   function renderLogin(err = '') {
     renderNav();
+    document.title = 'NXF · Luke Popler';
     $('#app').innerHTML = `<div class="narrow">
       <h2>Sign in</h2><hr>
       <form id="loginForm" autocomplete="on">
@@ -163,114 +178,163 @@
         S.auth = null;
         const out = await api('login', { method: 'POST', body: { username: $('#u').value.trim(), password: $('#pw').value.trim() } });
         S.auth = out; store.set('nxf.auth', out);
-        await loadBoard(true); renderApp();
+        await loadBoard(); renderApp();
       } catch (er) { $('#loginErr').textContent = er.message; btn.disabled = false; }
     });
   }
 
-  async function loadBoard(reset) {
+  async function loadBoard() {
     S.board = await api('board');
-    const me = S.board.members.find((m) => m.you);
-    if (me && (reset || !S.dirty)) { S.picks = me.picks || []; S.menTeam = me.menTeam || ''; S.womenTeam = me.womenTeam || ''; S.dirty = false; }
+    if (!S.champsDirty) { const m = me(); S.champs = { menTeam: m?.menTeam || '', womenTeam: m?.womenTeam || '' }; }
   }
 
   function renderApp() {
     renderNav();
+    const d = D();
+    document.title = d.started && !d.done && d.onClock === S.auth.username ? 'Your pick · NXF' : 'NXF · Luke Popler';
     if (S.tab === 'standings') renderStandings();
     else if (S.tab === 'rules') renderRules();
-    else renderTeam();
+    else renderDraft();
   }
 
-  // ---------- my team ----------
-  const placeOf = (id) => { const r = S.byId[id]; const res = S.board?.results; return r && res ? res[r.race][id] || null : null; };
+  // ---------- draft ----------
+  function statusBox() {
+    const d = D();
+    if (!d.started) return '';
+    if (d.done) return `<div class="clock"><p class="big">The draft is done.</p><p>${isLocked() ? 'Check Standings for scores.' : 'Pick your team champions below, then wait for Saturday.'}</p></div>`;
+    const mine = d.onClock === S.auth.username;
+    const next = d.upcoming.slice(1, 6).map(first).join(', ');
+    return `<div class="clock ${mine ? 'you' : ''}">
+      <p class="big">${mine ? "You're on the clock." : `${esc(nameOf(d.onClock))} is on the clock.`}</p>
+      <p>Round ${d.round} of ${meet().rosterSize}, pick ${d.picks.length + 1} of ${d.total}.${next ? ` Up next: ${esc(next)}.` : ''}</p>
+    </div>`;
+  }
 
-  function renderTeam() {
-    const m = meet(); const locked = isLocked();
-    const c = cost(S.picks); const n = counts(S.picks);
-    const need = [];
-    if (S.picks.length < m.rosterSize) need.push(`${m.rosterSize - S.picks.length} more runner${m.rosterSize - S.picks.length === 1 ? '' : 's'}`);
-    if (n.men < m.minEach) need.push(`${m.minEach - n.men} more ${m.minEach - n.men === 1 ? 'man' : 'men'}`);
-    if (n.women < m.minEach) need.push(`${m.minEach - n.women} more ${m.minEach - n.women === 1 ? 'woman' : 'women'}`);
-    const status = locked ? 'Picks are locked.' : need.length ? `You still need ${need.join(', ')}.` : 'Your team is legal.';
+  function myNeeds() {
+    const mine = (me()?.picks || []).map((id) => S.byId[id]);
+    const men = mine.filter((r) => r.race === 'men').length;
+    const women = mine.length - men;
+    const left = meet().rosterSize - mine.length;
+    return { men, women, left, needMen: Math.max(0, meet().minEach - men), needWomen: Math.max(0, meet().minEach - women) };
+  }
 
-    const rows = S.picks.map((id) => {
-      const r = S.byId[id]; const pl = placeOf(id);
-      return `<tr><td>${esc(r.name)}<br><span class="school">${esc(r.school)} · ${race(r)}</span></td>
-        <td class="r">${pl ? ord(pl) : ''}</td><td class="r">$${r.price}</td>
-        <td class="act">${locked ? '' : `<button class="small" data-rm="${r.id}" aria-label="Remove ${esc(r.name)}">Drop</button>`}</td></tr>`;
-    }).join('');
+  function legal(r) {
+    const n = myNeeds();
+    if (n.left <= 0) return false;
+    const men = n.men + (r.race === 'men' ? 1 : 0);
+    const women = n.women + (r.race === 'women' ? 1 : 0);
+    return Math.max(0, meet().minEach - men) + Math.max(0, meet().minEach - women) <= n.left - 1;
+  }
 
-    const sel = (key, list, label) => `<div><label for="${key}">${label}</label>
-      <select id="${key}" data-team="${key}" ${locked ? 'disabled' : ''}><option value="">No pick</option>${list.map((t) => `<option ${S[key] === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`;
+  function boardHTML() {
+    const d = D(); const n = d.order.length;
+    if (!n) return '';
+    const cells = {};
+    d.picks.forEach((p) => { cells[`${p.round}:${p.user}`] = p; });
+    let rows = '';
+    for (let rd = 1; rd <= meet().rosterSize; rd++) {
+      const tds = d.order.map((u) => {
+        const p = cells[`${rd}:${u}`];
+        const now = !d.done && d.round === rd && d.onClock === u;
+        const cls = [now ? 'now' : '', u === S.auth.username ? 'mine' : ''].join(' ');
+        if (p) { const r = S.byId[p.runner]; return `<td class="${cls}">${esc(r.name)}<br><span class="school">${esc(r.school)}</span></td>`; }
+        return `<td class="${cls}">${now ? '<i>picking</i>' : ''}</td>`;
+      }).join('');
+      rows += `<tr><td class="rd">${rd}<span class="dir">${rd % 2 ? '→' : '←'}</span></td>${tds}</tr>`;
+    }
+    return `<div class="board-wrap"><table class="board"><thead><tr><th></th>${d.order.map((u, i) => `<th class="${u === S.auth.username ? 'me' : ''}">${i + 1}. ${esc(first(u))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
 
-    $('#app').innerHTML = `<div class="split">
-      <section>
-        <h2>My team</h2><hr>
-        <p>$${c} of $${m.cap} spent, $${m.cap - c} left. ${S.picks.length} of ${m.rosterSize} runners, ${n.men} men and ${n.women} women. ${status}</p>
-        ${S.picks.length ? `<table><thead><tr><th>Runner</th><th class="r">Place</th><th class="r">Price</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="muted">No runners yet. Add them from the field.</p>'}
-        <h2>Team champions</h2><hr>
-        <p>Pick the team winner in each race. Each correct pick takes ${m.teamBonus} points off your score.</p>
-        <div class="two">${sel('menTeam', S.field.menTeams, "Men")}${sel('womenTeam', S.field.womenTeams, "Women")}</div>
-        ${locked ? '' : `<p><button id="save" ${S.dirty ? '' : 'disabled'}>${S.dirty ? 'Save team' : 'Saved'}</button> <span class="muted" id="saveMsg">${esc(S.msg)}</span></p>`}
-      </section>
-      <section>
-        <h2>The field</h2><hr>
+  function renderDraft() {
+    const d = D(); const m = meet(); const locked = isLocked();
+    const mine = (me()?.picks || []).map((id) => S.byId[id]);
+    const nd = myNeeds();
+
+    let left;
+    if (!d.started) {
+      const names = S.board.members.map((x) => esc(x.name)).join(', ');
+      left = `<h2>The draft</h2><hr>
+        <p>The draft hasn't started yet. When it does, the order is shuffled at random. Round 1 goes from the top of the order to the bottom, round 2 snakes back up, and so on for ${m.rosterSize} rounds.</p>
+        <p>In the league: ${names}.</p>
+        ${S.board.commissioner ? `<p><button id="start">Start the draft</button> <span class="muted">This shuffles the order. It can't be undone.</span></p>` : '<p class="muted">Luke starts the draft.</p>'}
+        <p class="err" id="draftMsg">${esc(S.msg)}</p>`;
+    } else {
+      const needLine = nd.left === 0 ? 'Your team is full.'
+        : [`${nd.left} pick${nd.left === 1 ? '' : 's'} left`, nd.needMen ? `need ${nd.needMen} more ${nd.needMen === 1 ? 'man' : 'men'}` : '', nd.needWomen ? `need ${nd.needWomen} more ${nd.needWomen === 1 ? 'woman' : 'women'}` : ''].filter(Boolean).join(', ') + '.';
+      left = `${statusBox()}
+        <p class="err" id="draftMsg">${esc(S.msg)}</p>
+        <h2>Your team</h2><hr>
+        ${mine.length ? `<table><tbody>${mine.map((r) => `<tr><td>${esc(r.name)}<br><span class="school">${esc(r.school)}</span></td><td class="r school">${r.race === 'men' ? "Men's 10K" : "Women's 6K"}</td></tr>`).join('')}</tbody></table>` : ''}
+        <p style="margin-top:8px">${nd.men} men, ${nd.women} women. ${needLine}</p>
+        <h2>Draft board</h2><hr>
+        ${boardHTML()}`;
+    }
+    left += `<h2>Team champions</h2><hr>
+      <p>Pick the winning team in each race. Each correct pick takes ${m.teamBonus} points off your score. Nobody else sees these until the races start.</p>
+      <div class="two">
+        ${['menTeam', 'womenTeam'].map((k) => `<div><label for="${k}">${k === 'menTeam' ? 'Men' : 'Women'}</label><select id="${k}" data-champ="${k}" ${locked ? 'disabled' : ''}><option value="">No pick</option>${(k === 'menTeam' ? S.field.menTeams : S.field.womenTeams).map((t) => `<option ${S.champs[k] === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`).join('')}
+      </div>
+      ${locked ? '' : `<p><button id="saveChamps" ${S.champsDirty ? '' : 'disabled'}>${S.champsDirty ? 'Save picks' : 'Saved'}</button></p>`}`;
+
+    const showField = d.started && !d.done;
+    $('#app').innerHTML = `<div class="${showField ? 'split' : 'narrow'}">
+      <section>${left}</section>
+      ${showField ? `<section>
+        <h2>Available runners</h2><hr>
         <div class="filters">
           <span class="nav">${[['all', 'All'], ['men', 'Men'], ['women', 'Women']].map(([k, l]) => `<a href="#" data-f="${k}" class="${S.filter === k ? 'on' : ''}">${l}</a>`).join(' · ')}</span>
           <input type="search" id="q" placeholder="Search name or school" value="${esc(S.q)}">
         </div>
         <div class="field-scroll" id="pool"></div>
-      </section></div>`;
+      </section>` : ''}
+    </div>`;
 
-    $('#app').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => toggle(b.dataset.rm)));
-    $('#app').querySelectorAll('[data-team]').forEach((s) => s.addEventListener('change', () => { S[s.dataset.team] = s.value; S.dirty = true; S.msg = ''; renderTeam(); }));
-    $('#app').querySelectorAll('[data-f]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); S.filter = a.dataset.f; renderTeam(); }));
-    $('#q').addEventListener('input', (e) => { S.q = e.target.value; renderPool(); });
-    const sv = $('#save'); if (sv) sv.addEventListener('click', save);
-    renderPool();
+    const st = $('#start');
+    if (st) st.addEventListener('click', async () => {
+      if (!confirm('Start the draft now? The order gets shuffled and the first person goes on the clock.')) return;
+      st.disabled = true;
+      try { await api('draft-start', { method: 'POST' }); S.msg = ''; await loadBoard(); renderApp(); }
+      catch (e) { S.msg = e.message; renderDraft(); }
+    });
+    $('#app').querySelectorAll('[data-champ]').forEach((s) => s.addEventListener('change', () => { S.champs[s.dataset.champ] = s.value; S.champsDirty = true; renderDraft(); }));
+    const sc = $('#saveChamps');
+    if (sc) sc.addEventListener('click', async () => {
+      sc.disabled = true;
+      try { await api('champs', { method: 'POST', body: S.champs }); S.champsDirty = false; await loadBoard(); renderDraft(); }
+      catch (e) { sc.disabled = false; S.msg = e.message; renderDraft(); }
+    });
+    if (showField) {
+      $('#app').querySelectorAll('[data-f]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); S.filter = a.dataset.f; renderDraft(); }));
+      $('#q').addEventListener('input', (e) => { S.q = e.target.value; renderPool(); });
+      renderPool();
+    }
   }
 
   function renderPool() {
-    const m = meet(); const locked = isLocked();
-    const left = m.cap - cost(S.picks);
-    const full = S.picks.length >= m.rosterSize;
+    const d = D();
+    const onClock = d.onClock === S.auth.username && !isLocked();
+    const gone = taken();
     const q = S.q.trim().toLowerCase();
-    const list = S.field.runners.filter((r) => (S.filter === 'all' || r.race === S.filter) && (!q || (r.name + ' ' + r.school).toLowerCase().includes(q)));
-    const tiers = [...new Set(list.map((r) => r.price))].sort((a, b) => b - a);
-    const body = tiers.map((p) => `<tr class="tier"><td colspan="3">$${p}</td></tr>` + list.filter((r) => r.price === p).map((r) => {
-      const on = S.picks.includes(r.id);
-      const can = on || (!full && r.price <= left);
-      return `<tr class="${on ? 'picked' : can || locked ? '' : 'off'}">
+    const list = S.field.runners.filter((r) => !gone.has(r.id) && (S.filter === 'all' || r.race === S.filter) && (!q || (r.name + ' ' + r.school).toLowerCase().includes(q)));
+    const rows = list.map((r) => {
+      const ok = onClock && legal(r) && !S.busy;
+      return `<tr>
         <td>${esc(r.name)}<br><span class="school">${esc(r.school)}${r.ind ? ', individual qualifier' : ''}</span></td>
-        <td class="hide-sm">${r.race === 'men' ? 'Men' : 'Women'}</td>
-        <td class="act">${locked ? '' : `<button class="small" data-add="${r.id}" ${can ? '' : 'disabled'} aria-label="${on ? 'Drop' : 'Add'} ${esc(r.name)}">${on ? 'Drop' : 'Add'}</button>`}</td></tr>`;
-    }).join('')).join('');
-    $('#pool').innerHTML = body ? `<table><tbody>${body}</tbody></table>` : '<p class="muted">No runners match.</p>';
-    $('#pool').querySelectorAll('[data-add]').forEach((b) => b.addEventListener('click', () => toggle(b.dataset.add)));
+        <td class="hide-sm school">${r.race === 'men' ? 'Men' : 'Women'}</td>
+        <td class="act">${onClock ? `<button class="small" data-pick="${r.id}" ${ok ? '' : 'disabled'}>Draft</button>` : ''}</td></tr>`;
+    }).join('');
+    $('#pool').innerHTML = rows ? `<table><tbody>${rows}</tbody></table>` : '<p class="muted">No runners match.</p>';
+    $('#pool').querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => pick(b.dataset.pick)));
   }
 
-  function toggle(id) {
-    if (isLocked()) return;
-    const i = S.picks.indexOf(id);
-    if (i >= 0) S.picks.splice(i, 1);
-    else if (S.picks.length < meet().rosterSize && cost(S.picks) + S.byId[id].price <= meet().cap) S.picks.push(id);
-    S.dirty = true; S.msg = '';
-    const scroll = $('#pool')?.scrollTop || 0;
-    renderTeam();
-    $('#pool').scrollTop = scroll;
-  }
-
-  async function save() {
-    const b = $('#save'); b.disabled = true; b.textContent = 'Saving…';
-    try {
-      const out = await api('roster', { method: 'POST', body: { picks: S.picks, menTeam: S.menTeam, womenTeam: S.womenTeam } });
-      await loadBoard(true);
-      S.msg = out.ready ? 'Saved.' : 'Saved. Finish your team before picks lock.';
-      renderTeam();
-    } catch (e) {
-      if (e.status === 401) return signOutExpired();
-      b.disabled = false; b.textContent = 'Save team'; $('#saveMsg').textContent = e.message;
-    }
+  async function pick(id) {
+    const r = S.byId[id];
+    if (!confirm(`Draft ${r.name} (${r.school})?`)) return;
+    S.busy = true; renderPool();
+    try { await api('pick', { method: 'POST', body: { runner: id } }); S.msg = ''; S.q = ''; }
+    catch (e) { if (e.status === 401) return signOutExpired(); S.msg = e.message; }
+    S.busy = false;
+    await loadBoard().catch(() => {}); renderApp();
   }
 
   // ---------- standings ----------
@@ -278,35 +342,32 @@
     const B = S.board; const m = meet(); const res = B.results;
     const hasRes = Object.keys(res.men).length + Object.keys(res.women).length > 0;
     let note;
-    if (!B.locked) note = "Everyone's picks stay hidden until they lock. For now you can see who has a full team in.";
-    else if (!hasRes) note = 'Picks are locked. Scores show up once results are posted.';
+    if (!B.locked) note = 'Scores show up once the races are run. Click a team to see who they drafted.';
+    else if (!hasRes) note = 'The races have started. Scores show up once results are posted.';
     else note = `${res.final ? 'Final results.' : 'Results so far. Anyone not posted yet counts as a DNF.'} Updated ${new Date(res.updated).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`
       + (res.menTeam || res.womenTeam ? ` Team champions: ${[res.menTeam && esc(res.menTeam) + ' men', res.womenTeam && esc(res.womenTeam) + ' women'].filter(Boolean).join(', ')}.` : '');
 
     let rank = 0;
     const rows = B.members.map((p, i) => {
       if (p.total != null) rank = i + 1;
-      const status = B.locked || p.you ? `${p.count} of ${m.rosterSize}, $${p.cost}` : p.ready ? 'Team in' : `${p.count} of ${m.rosterSize} picked`;
-      const canOpen = !!p.picks;
       let detail = '';
-      if (canOpen && S.open === p.username) {
-        const sorted = p.places.slice().sort((a, b) => (a.place || 999) - (b.place || 999));
-        detail = `<tr class="detail"><td></td><td colspan="3"><ul class="picks">${sorted.map((x, j) => {
+      if (S.open === p.username) {
+        const list = hasRes ? p.places.slice().sort((a, b) => (a.place || 999) - (b.place || 999)) : p.places;
+        detail = `<tr class="detail"><td></td><td colspan="2"><ul class="picks">${list.map((x) => {
           const r = S.byId[x.id];
-          const pl = x.place ? ord(x.place) : hasRes ? 'DNF' : '';
-          return `<li><b>${pl}</b>${esc(r.name)}, ${esc(r.school)} <span class="school">($${r.price})</span></li>`;
-        }).join('')}</ul><p class="muted">Team champions: ${esc(p.menTeam || 'none')} men, ${esc(p.womenTeam || 'none')} women.${p.bonus ? ` Bonus −${p.bonus}.` : ''}</p></td></tr>`;
+          return `<li><b>${x.place ? ord(x.place) : hasRes ? 'DNF' : ''}</b>${esc(r.name)}, ${esc(r.school)}</li>`;
+        }).join('') || '<li>No picks yet.</li>'}</ul>
+        ${p.menTeam != null ? `<p class="muted">Team champions: ${esc(p.menTeam || 'none')} men, ${esc(p.womenTeam || 'none')} women.${p.bonus ? ` Bonus −${p.bonus}.` : ''}</p>` : ''}</td></tr>`;
       }
-      return `<tr class="${canOpen ? 'team' : ''} ${p.you ? 'me' : ''}" data-open="${canOpen ? esc(p.username) : ''}">
+      return `<tr class="team ${p.you ? 'me' : ''}" data-open="${esc(p.username)}">
         <td class="rank">${p.total != null ? rank : ''}</td>
-        <td>${esc(p.name)}${p.you ? ' (you)' : ''}</td>
-        <td class="school">${status}</td>
+        <td>${esc(p.name)}${p.you ? ' (you)' : ''}<br><span class="school">${p.picks.length} of ${m.rosterSize} drafted</span></td>
         <td class="r">${p.total != null ? p.total : '–'}</td></tr>${detail}`;
     }).join('');
     $('#app').innerHTML = `<div class="narrow"><h2>Standings</h2><hr><p>${note}</p>
-      <table><thead><tr><th></th><th>Team</th><th></th><th class="r">Score</th></tr></thead><tbody>${rows}</tbody></table>
-      <p class="muted" style="margin-top:12px">Low score wins.${B.locked ? ' Click a team to see its runners.' : ''}</p></div>`;
-    $('#app').querySelectorAll('tr[data-open]').forEach((tr) => tr.dataset.open && tr.addEventListener('click', () => {
+      <table><thead><tr><th></th><th>Team</th><th class="r">Score</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="muted" style="margin-top:12px">Low score wins.</p></div>`;
+    $('#app').querySelectorAll('tr[data-open]').forEach((tr) => tr.addEventListener('click', () => {
       S.open = S.open === tr.dataset.open ? null : tr.dataset.open; renderStandings();
     }));
   }
@@ -316,13 +377,13 @@
     const m = meet();
     const lock = new Date(m.lock).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
     $('#app').innerHTML = `<div class="narrow">
-      <h2>The game</h2><hr>
-      <p>Pick ${m.rosterSize} runners from the NCAA field with a $${m.cap} salary cap, at least ${m.minEach} men and ${m.minEach} women. Prices run from $6 to $25 based on how each runner has raced this fall.</p>
+      <h2>The draft</h2><hr>
+      <p>It's a snake draft. The order is shuffled at random when the draft starts. Round 1 goes from the first pick to the last, round 2 runs back the other way, and it keeps snaking for ${m.rosterSize} rounds. Every runner can only be drafted once.</p>
+      <p>Each team ends up with ${m.rosterSize} runners, at least ${m.minEach} men and ${m.minEach} women. When it's your turn, the page tells you, and you pick from whoever's left. There's no timer, but the draft has to finish before ${esc(lock)}.</p>
       <h2>Scoring</h2><hr>
-      <p>It's scored like a real cross country meet. Each runner gets their overall place in their own race, the men's 10K or the women's 6K. Your best ${m.scorers} places add up to your score, and low score wins. Pick a team champion correctly and you take ${m.teamBonus} points off for each. A runner who doesn't finish counts as ${m.dnf}th. Ties go to the better sixth runner.</p>
-      <p>For example, if your runners finish 3rd, 11th, 18th, 40th, 52nd, 77th and 120th, your top five add up to 124. Pick the right women's team too and you finish with 114.</p>
-      <h2>Deadline</h2><hr>
-      <p>Picks lock ${esc(lock)}, before the first race starts. You can change your team as many times as you want until then. Everyone's team becomes visible once picks lock.</p>
+      <p>It's scored like a real cross country meet. Each runner gets their overall place in their own race, the men's 10K or the women's 6K. Your best ${m.scorers} places add up to your score, and low score wins. A runner who doesn't finish counts as ${m.dnf}th. Ties go to the better sixth runner.</p>
+      <p>You also pick a team champion for each race. Each one you get right takes ${m.teamBonus} points off.</p>
+      <p>For example, if your runners finish 3rd, 11th, 18th, 40th, 52nd, 77th and 120th, your top five add up to 124. Get the women's team champion right too and you finish with 114.</p>
     </div>`;
   }
 
@@ -332,8 +393,8 @@
     $('#app').innerHTML = `<div class="narrow">
       <h2>Results desk</h2><hr>
       <label for="ak">Admin key</label><input type="password" id="ak" value="${esc(store.get('nxf.admin') || '')}">
-      <label for="rw">Women's 6K finish order, one runner per line</label><textarea id="rw" rows="10" style="width:100%;box-sizing:border-box;font:inherit;border:1px solid #000;padding:8px;margin-bottom:12px"></textarea>
-      <label for="rm">Men's 10K finish order, one runner per line</label><textarea id="rm" rows="10" style="width:100%;box-sizing:border-box;font:inherit;border:1px solid #000;padding:8px;margin-bottom:12px"></textarea>
+      <label for="rw">Women's 6K finish order, one runner per line</label><textarea id="rw" rows="10"></textarea>
+      <label for="rm">Men's 10K finish order, one runner per line</label><textarea id="rm" rows="10"></textarea>
       <div class="two">
         <div><label for="tw">Women's team champion</label><select id="tw"><option value=""></option>${S.field.womenTeams.map((t) => `<option>${esc(t)}</option>`).join('')}</select></div>
         <div><label for="tm">Men's team champion</label><select id="tm"><option value=""></option>${S.field.menTeams.map((t) => `<option>${esc(t)}</option>`).join('')}</select></div>
@@ -341,6 +402,8 @@
       <p><label style="display:inline"><input type="checkbox" id="fin"> Results are final</label></p>
       <p><button id="loadRaw">Load last paste</button> <button id="post">Post results</button></p>
       <p class="muted" id="am">If a line starts with a number, that number is the place. Otherwise the line order is the place.</p>
+      <h2>Draft</h2><hr>
+      <p><button id="reset">Reset the draft</button> <span class="muted">Wipes every pick and the order.</span></p>
     </div>`;
     const hdr = () => { store.set('nxf.admin', $('#ak').value); return { 'x-admin-key': $('#ak').value }; };
     api('results').then((r) => { $('#tw').value = r.womenTeam || ''; $('#tm').value = r.menTeam || ''; $('#fin').checked = !!r.final; }).catch(() => {});
@@ -350,12 +413,37 @@
     $('#post').addEventListener('click', async () => {
       try {
         const out = await api('results', { method: 'POST', headers: hdr(), body: { women: $('#rw').value, men: $('#rm').value, womenTeam: $('#tw').value, menTeam: $('#tm').value, final: $('#fin').checked } });
-        $('#am').textContent = `Posted. Matched ${out.matched.women} women and ${out.matched.men} men from the pool.`;
+        $('#am').textContent = `Posted. Matched ${out.matched.women} women and ${out.matched.men} men.`;
       } catch (e) { $('#am').textContent = e.message; }
+    });
+    $('#reset').addEventListener('click', async () => {
+      if (!confirm('Wipe the whole draft?')) return;
+      try { await api('draft-reset', { method: 'POST', headers: hdr() }); $('#am').textContent = 'Draft reset.'; } catch (e) { $('#am').textContent = e.message; }
     });
   }
 
   function signOutExpired() { store.del('nxf.auth'); S.auth = null; renderLogin('Your session ran out. Sign in again.'); }
+
+  // Refresh fast while the draft is live, slower otherwise. Skip a redraw if
+  // nothing changed so the runner list doesn't jump while someone scrolls.
+  let lastSig = '';
+  async function tick() {
+    if (S.auth && location.hash !== '#admin' && !S.busy) {
+      try {
+        await loadBoard();
+        const d = D();
+        const sig = JSON.stringify([d.started, d.picks.length, S.board.locked, S.board.results.updated]);
+        if (sig !== lastSig) {
+          lastSig = sig;
+          const scroll = $('#pool')?.scrollTop || 0;
+          renderApp();
+          if ($('#pool')) $('#pool').scrollTop = scroll;
+        }
+      } catch (e) { if (e.status === 401) signOutExpired(); }
+    }
+    const live = S.board && S.board.draft.started && !S.board.draft.done;
+    setTimeout(tick, live ? 5000 : 60000);
+  }
 
   async function boot() {
     try { S.field = await api('field'); }
@@ -363,13 +451,13 @@
     S.byId = Object.fromEntries(S.field.runners.map((r) => [r.id, r]));
     renderLock(); setInterval(renderLock, 30000);
     if (location.hash === '#admin') return renderAdmin();
+    setTimeout(tick, 5000);
     if (!S.auth) return renderLogin();
-    try { await loadBoard(true); renderApp(); }
-    catch (e) { if (e.status === 401) signOutExpired(); else $('#app').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
-    setInterval(async () => {
-      if (!S.auth || location.hash === '#admin') return;
-      try { const was = S.board?.locked; await loadBoard(false); if (S.tab === 'standings' || was !== S.board.locked) renderApp(); } catch {}
-    }, 60000);
+    try {
+      await loadBoard();
+      const d = D(); lastSig = JSON.stringify([d.started, d.picks.length, S.board.locked, S.board.results.updated]);
+      renderApp();
+    } catch (e) { if (e.status === 401) return signOutExpired(); $('#app').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
   }
   window.addEventListener('hashchange', () => location.reload());
   boot();

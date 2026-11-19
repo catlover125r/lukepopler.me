@@ -4,7 +4,8 @@
 //
 // Qualifiers come from the NCAA selections (team list + 38 individual
 // qualifiers per race). Team runners come from published season previews.
-// Prices are NXF's own estimates of fall form, not an official ranking.
+// Runners are listed roughly strongest first within each race (my own read
+// of fall form). The number on each row only orders the list; it is never shown.
 
 const MEET = {
   id: 'ncaa-d1-2026',
@@ -13,7 +14,6 @@ const MEET = {
   date: '2026-11-21',
   place: 'LaVern Gibson Course, Terre Haute, Ind.',
   lock: process.env.NXF_LOCK || '2026-11-21T15:00:00Z', // 10:00 a.m. ET
-  cap: 80,
   rosterSize: 7,
   minEach: 3,
   scorers: 5,
@@ -24,7 +24,7 @@ const MEET = {
 const MEN_TEAMS = ['New Mexico', 'Oklahoma State', 'Alabama', 'Wake Forest', 'Oregon', 'Syracuse', 'Villanova', 'Toledo', 'Tulane', 'Colorado', 'Arkansas', 'Florida', 'Iowa State', 'Notre Dame', 'Georgetown', 'Harvard', 'Eastern Kentucky', 'Washington', 'BYU', 'Stanford', 'Michigan State', 'Wisconsin', 'Northern Arizona', 'Butler', 'Tennessee', 'Portland', 'Arizona', 'Virginia Tech', 'Wichita State', 'Minnesota', 'Michigan', 'Princeton'];
 const WOMEN_TEAMS = ['NC State', 'West Virginia', 'Alabama', 'New Mexico', 'Oregon', 'Toledo', 'Iowa State', 'Arkansas', 'Boston College', 'Northern Arizona', 'Florida', 'Oklahoma State', 'South Carolina', 'Washington State', 'Notre Dame', 'Penn State', 'Providence', 'SMU', 'BYU', 'Utah', 'Colorado', 'Clemson', 'Syracuse', 'Virginia Tech', 'Virginia', 'Duke', 'North Carolina', 'Northwestern', 'Missouri', 'Minnesota', 'Michigan', 'Indiana'];
 
-// [price, name, school, qualified as individual?]
+// [strength tier, name, school, qualified as individual?]
 const MEN = [
   [25, 'Solomon Kipchoge', 'Washington State', 1],
   [25, 'Titus Kimaru', 'Texas Tech', 1],
@@ -201,8 +201,8 @@ function norm(s) {
 }
 
 const RUNNERS = [];
-MEN.forEach(([price, name, school, ind], i) => RUNNERS.push({ id: `m${i + 1}`, bib: 100 + i + 1, race: 'men', price, name, school, ind: !!ind }));
-WOMEN.forEach(([price, name, school, ind], i) => RUNNERS.push({ id: `w${i + 1}`, bib: 300 + i + 1, race: 'women', price, name, school, ind: !!ind }));
+MEN.forEach(([, name, school, ind], i) => RUNNERS.push({ id: `m${i + 1}`, race: 'men', name, school, ind: !!ind }));
+WOMEN.forEach(([, name, school, ind], i) => RUNNERS.push({ id: `w${i + 1}`, race: 'women', name, school, ind: !!ind }));
 const BY_ID = Object.fromEntries(RUNNERS.map((r) => [r.id, r]));
 
 module.exports = { MEET, MEN_TEAMS, WOMEN_TEAMS, RUNNERS, BY_ID, norm };

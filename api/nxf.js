@@ -1,21 +1,26 @@
-// NXF: NCAA cross country fantasy for /nxf. One private league, accounts
-// made by the admin ahead of time. Storage is the shared Upstash Redis store;
-// every key starts with "nxf:".
+// NXF: NCAA cross country fantasy for /nxf. One private league, run as a
+// snake draft. Accounts are made by the admin ahead of time. Storage is the
+// shared Upstash Redis store; every key starts with "nxf:".
 //
-//   GET  ?op=field                             meet settings, runner pool, team lists
+//   GET  ?op=field                             meet settings, runners, team lists
 //   POST ?op=login  {username, password}       -> {token, name, username}
-//   GET  ?op=board  (Bearer)                   standings, everyone's rosters (others hidden until lock)
-//   POST ?op=roster (Bearer) {picks, menTeam, womenTeam}
+//   GET  ?op=board  (Bearer)                   members, draft state, standings
+//   POST ?op=draft-start (Bearer, commissioner) randomizes the order and opens the draft
+//   POST ?op=pick   (Bearer) {runner}           make your pick when you're on the clock
+//   POST ?op=champs (Bearer) {menTeam, womenTeam}
 //   POST ?op=user   (x-admin-key) {username, name, password}   create or reset an account
+//   POST ?op=draft-reset (x-admin-key)          wipe the draft and everyone's picks
 //   GET  ?op=results                           current results
 //   POST ?op=results (x-admin-key) {men, women, menTeam, womenTeam, final}
-//        men/women: pasted finish text, one runner per line, in order
 //   GET  ?op=results-raw (x-admin-key)         last pasted text
 
 const crypto = require('crypto');
 const { MEET, MEN_TEAMS, WOMEN_TEAMS, RUNNERS, BY_ID, norm } = require('./_nxf-field');
 
 const USERS = 'nxf:users';
+const DRAFT = `nxf:draft:${MEET.id}`;
+const LOCK = `nxf:draftlock:${MEET.id}`;
+const COMMISSIONER = process.env.NXF_COMMISSIONER || 'lpopler';
 
 async function redis(commands) {
   const r = await fetch(`${process.env.KV_REST_API_URL}/pipeline`, {
@@ -44,10 +49,7 @@ async function readBody(req) {
 
 const locked = () => Date.now() >= Date.parse(MEET.lock);
 const cleanUser = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 32);
-
-function hashPass(password, salt) {
-  return crypto.scryptSync(String(password), salt, 32).toString('hex');
-}
+const hashPass = (password, salt) => crypto.scryptSync(String(password), salt, 32).toString('hex');
 
 function same(a, b) {
   const x = Buffer.from(String(a));
@@ -68,27 +70,51 @@ async function authed(req) {
   return u || null;
 }
 
-function validRoster(picks, menTeam, womenTeam) {
-  if (!Array.isArray(picks)) return 'Bad roster.';
-  const ids = [...new Set(picks.map(String))];
-  if (ids.length !== picks.length) return 'No duplicate runners.';
-  if (ids.length > MEET.rosterSize) return `Pick at most ${MEET.rosterSize} runners.`;
-  const rs = ids.map((id) => BY_ID[id]);
-  if (rs.some((r) => !r)) return 'Unknown runner.';
-  const cost = rs.reduce((s, r) => s + r.price, 0);
-  if (cost > MEET.cap) return `That roster costs $${cost}. The cap is $${MEET.cap}.`;
-  if (menTeam && !MEN_TEAMS.includes(menTeam)) return "Unknown men's team.";
-  if (womenTeam && !WOMEN_TEAMS.includes(womenTeam)) return "Unknown women's team.";
-  return null;
+// ---------- draft ----------
+
+async function getDraft() {
+  const [raw] = await redis([['GET', DRAFT]]);
+  return raw ? JSON.parse(raw) : { order: [], picks: [], started: 0 };
 }
 
-function rosterReady(picks) {
-  const rs = picks.map((id) => BY_ID[id]).filter(Boolean);
-  const men = rs.filter((r) => r.race === 'men').length;
-  return rs.length === MEET.rosterSize && men >= MEET.minEach && rs.length - men >= MEET.minEach;
+// Snake order: 1..n, then n..1, and so on.
+function slot(draft, i) {
+  const n = draft.order.length;
+  const round = Math.floor(i / n);
+  const pos = i % n;
+  return { round: round + 1, pickInRound: pos + 1, user: round % 2 === 0 ? draft.order[pos] : draft.order[n - 1 - pos] };
 }
 
-// Pasted finish lines -> {runnerId: place} for one race.
+function draftView(draft) {
+  const total = draft.order.length * MEET.rosterSize;
+  const done = draft.started && draft.picks.length >= total;
+  const now = draft.started && !done ? slot(draft, draft.picks.length) : null;
+  const upcoming = [];
+  if (draft.started) for (let i = draft.picks.length; i < Math.min(total, draft.picks.length + draft.order.length * 2); i++) upcoming.push(slot(draft, i).user);
+  return {
+    started: draft.started,
+    order: draft.order,
+    picks: draft.picks.map((p, i) => ({ ...p, n: i + 1, ...slot(draft, i) })),
+    total,
+    done: !!done,
+    onClock: now ? now.user : null,
+    round: now ? now.round : null,
+    pickInRound: now ? now.pickInRound : null,
+    upcoming,
+  };
+}
+
+// Can this user still reach the minimum of each race after taking this runner?
+function legalPick(mine, runner) {
+  const after = [...mine, runner];
+  const men = after.filter((r) => r.race === 'men').length;
+  const women = after.length - men;
+  const left = MEET.rosterSize - after.length;
+  return Math.max(0, MEET.minEach - men) + Math.max(0, MEET.minEach - women) <= left;
+}
+
+// ---------- scoring ----------
+
 function parseFinish(text, race) {
   const pool = RUNNERS.filter((r) => r.race === race).map((r) => ({ id: r.id, n: ` ${norm(r.name)} ` }));
   const out = {};
@@ -110,43 +136,39 @@ async function getResults() {
   return raw ? JSON.parse(raw) : { men: {}, women: {}, menTeam: '', womenTeam: '', final: false, updated: 0 };
 }
 
-function score(m, res) {
+function score(picks, m, res) {
   const has = Object.keys(res.men).length + Object.keys(res.women).length > 0;
-  const places = m.picks.map((id) => {
-    const r = BY_ID[id];
-    return { id, place: (r && res[r.race][id]) || null };
-  });
-  if (!has || !m.picks.length) return { places, total: null, sixth: null, bonus: 0 };
-  // Empty roster slots and runners missing from the results both count as a DNF.
+  const places = picks.map((id) => ({ id, place: (BY_ID[id] && res[BY_ID[id].race][id]) || null }));
+  if (!has || !picks.length) return { places, total: null, sixth: null, bonus: 0 };
   const vals = places.map((p) => p.place || MEET.dnf);
   while (vals.length < MEET.rosterSize) vals.push(MEET.dnf);
   vals.sort((a, b) => a - b);
   let bonus = 0;
   if (res.menTeam && m.menTeam === res.menTeam) bonus += MEET.teamBonus;
   if (res.womenTeam && m.womenTeam === res.womenTeam) bonus += MEET.teamBonus;
-  const total = vals.slice(0, MEET.scorers).reduce((s, v) => s + v, 0) - bonus;
-  return { places, total, sixth: vals[MEET.scorers], bonus };
+  return { places, total: vals.slice(0, MEET.scorers).reduce((s, v) => s + v, 0) - bonus, sixth: vals[MEET.scorers], bonus };
 }
 
 async function board(me) {
   const [raw] = await redis([['HGETALL', USERS]]);
-  const res = await getResults();
+  const [draft, res] = await Promise.all([getDraft(), getResults()]);
+  const users = hashToObject(raw);
+  const picksBy = {};
+  for (const p of draft.picks) (picksBy[p.user] = picksBy[p.user] || []).push(p.runner);
   const isLocked = locked();
-  const members = Object.entries(hashToObject(raw)).map(([username, json]) => {
+  const members = Object.entries(users).map(([username, json]) => {
     const m = JSON.parse(json);
-    const sc = score(m, res);
-    const show = isLocked || username === me;
+    const picks = picksBy[username] || [];
+    const sc = score(picks, m, res);
+    const showChamps = isLocked || username === me;
     return {
       username,
       name: m.name,
       you: username === me,
-      ready: rosterReady(m.picks),
-      count: m.picks.length,
-      cost: m.picks.reduce((s, id) => s + (BY_ID[id]?.price || 0), 0),
-      picks: show ? m.picks : null,
-      places: show ? sc.places : null,
-      menTeam: show ? m.menTeam : null,
-      womenTeam: show ? m.womenTeam : null,
+      picks,
+      places: sc.places,
+      menTeam: showChamps ? m.menTeam || '' : null,
+      womenTeam: showChamps ? m.womenTeam || '' : null,
       total: sc.total,
       sixth: sc.sixth,
       bonus: sc.bonus,
@@ -158,7 +180,7 @@ async function board(me) {
     if (b.total == null) return -1;
     return a.total - b.total || a.sixth - b.sixth;
   });
-  return { locked: isLocked, members, results: res };
+  return { locked: isLocked, commissioner: me === COMMISSIONER, members, draft: draftView(draft), results: res };
 }
 
 module.exports = async (req, res) => {
@@ -174,9 +196,7 @@ module.exports = async (req, res) => {
       const username = cleanUser(b.username);
       const [json] = await redis([['HGET', USERS, username]]);
       const m = json && JSON.parse(json);
-      if (!m || !same(hashPass(b.password || '', m.salt), m.pass)) {
-        return res.status(403).json({ error: 'Wrong username or password.' });
-      }
+      if (!m || !same(hashPass(b.password || '', m.salt), m.pass)) return res.status(403).json({ error: 'Wrong username or password.' });
       const token = crypto.randomBytes(24).toString('hex');
       await redis([['SET', `nxf:tok:${token}`, username, 'EX', 60 * 60 * 24 * 120]]);
       return res.json({ token, name: m.name, username });
@@ -188,22 +208,65 @@ module.exports = async (req, res) => {
       return res.json(await board(me));
     }
 
-    if (op === 'roster' && req.method === 'POST') {
+    if (op === 'draft-start' && req.method === 'POST') {
+      const me = await authed(req);
+      if (!me) return res.status(401).json({ error: 'Log in first.' });
+      if (me !== COMMISSIONER) return res.status(403).json({ error: 'Only the commissioner can start the draft.' });
+      const [usersRaw] = await redis([['HKEYS', USERS]]);
+      const order = [...usersRaw];
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = crypto.randomInt(i + 1);
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+      const draft = { order, picks: [], started: Date.now() };
+      const [ok] = await redis([['SET', DRAFT, JSON.stringify(draft), 'NX']]);
+      if (!ok) return res.status(409).json({ error: 'The draft already started.' });
+      return res.json({ ok: true, order });
+    }
+
+    if (op === 'pick' && req.method === 'POST') {
+      const me = await authed(req);
+      if (!me) return res.status(401).json({ error: 'Log in first.' });
+      if (locked()) return res.status(403).json({ error: 'The race has started. The draft is closed.' });
+      const b = await readBody(req);
+      const runner = BY_ID[String(b.runner || '')];
+      if (!runner) return res.status(400).json({ error: 'Unknown runner.' });
+      const [got] = await redis([['SET', LOCK, me, 'NX', 'EX', 10]]);
+      if (!got) return res.status(409).json({ error: 'Someone else is picking. Try again in a second.' });
+      try {
+        const draft = await getDraft();
+        if (!draft.started) return res.status(400).json({ error: "The draft hasn't started." });
+        const total = draft.order.length * MEET.rosterSize;
+        if (draft.picks.length >= total) return res.status(400).json({ error: 'The draft is over.' });
+        if (slot(draft, draft.picks.length).user !== me) return res.status(403).json({ error: "It's not your pick." });
+        if (draft.picks.some((p) => p.runner === runner.id)) return res.status(409).json({ error: `${runner.name} is already taken.` });
+        const mine = draft.picks.filter((p) => p.user === me).map((p) => BY_ID[p.runner]);
+        if (!legalPick(mine, runner)) {
+          return res.status(400).json({ error: `You need at least ${MEET.minEach} men and ${MEET.minEach} women, so this pick has to be a ${runner.race === 'men' ? 'woman' : 'man'}.` });
+        }
+        draft.picks.push({ user: me, runner: runner.id, at: Date.now() });
+        await redis([['SET', DRAFT, JSON.stringify(draft)]]);
+        return res.json({ ok: true });
+      } finally {
+        await redis([['DEL', LOCK]]);
+      }
+    }
+
+    if (op === 'champs' && req.method === 'POST') {
       const me = await authed(req);
       if (!me) return res.status(401).json({ error: 'Log in first.' });
       if (locked()) return res.status(403).json({ error: 'Picks are locked. The race has started.' });
       const b = await readBody(req);
-      const picks = (b.picks || []).map(String);
       const menTeam = String(b.menTeam || '');
       const womenTeam = String(b.womenTeam || '');
-      const bad = validRoster(picks, menTeam, womenTeam);
-      if (bad) return res.status(400).json({ error: bad });
+      if (menTeam && !MEN_TEAMS.includes(menTeam)) return res.status(400).json({ error: "Unknown men's team." });
+      if (womenTeam && !WOMEN_TEAMS.includes(womenTeam)) return res.status(400).json({ error: "Unknown women's team." });
       const [json] = await redis([['HGET', USERS, me]]);
       if (!json) return res.status(404).json({ error: 'Account not found.' });
       const m = JSON.parse(json);
-      Object.assign(m, { picks, menTeam, womenTeam, updated: Date.now() });
+      Object.assign(m, { menTeam, womenTeam, updated: Date.now() });
       await redis([['HSET', USERS, me, JSON.stringify(m)]]);
-      return res.json({ ok: true, ready: rosterReady(picks) });
+      return res.json({ ok: true });
     }
 
     if (op === 'user' && req.method === 'POST') {
@@ -212,11 +275,18 @@ module.exports = async (req, res) => {
       const username = cleanUser(b.username);
       if (!username || !b.name || !b.password) return res.status(400).json({ error: 'username, name, password required' });
       const [json] = await redis([['HGET', USERS, username]]);
-      const old = json ? JSON.parse(json) : { picks: [], menTeam: '', womenTeam: '' };
+      const old = json ? JSON.parse(json) : { menTeam: '', womenTeam: '' };
       const salt = crypto.randomBytes(12).toString('hex');
       const m = { ...old, name: String(b.name).slice(0, 40), salt, pass: hashPass(b.password, salt), updated: Date.now() };
+      delete m.picks;
       await redis([['HSET', USERS, username, JSON.stringify(m)]]);
       return res.json({ ok: true, username, reset: !!json });
+    }
+
+    if (op === 'draft-reset' && req.method === 'POST') {
+      if (!isAdmin(req)) return res.status(403).json({ error: 'Wrong admin key.' });
+      await redis([['DEL', DRAFT, LOCK]]);
+      return res.json({ ok: true });
     }
 
     if (op === 'results') {

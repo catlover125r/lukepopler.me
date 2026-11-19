@@ -454,8 +454,7 @@
         <td class="r">${p.total != null ? p.total : '–'}</td></tr>${detail}`;
     }).join('');
     $('#app').innerHTML = `<div class="narrow">${flipClockHTML()}<h2>Standings</h2><hr><p>${note}</p>
-      <table><thead><tr><th></th><th>Team</th><th class="r">Score</th></tr></thead><tbody>${rows}</tbody></table>
-      <p class="muted" style="margin-top:12px">Low score wins.</p></div>`;
+      <table><thead><tr><th></th><th>Team</th><th class="r">Score</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     $('#app').querySelectorAll('tr[data-open]').forEach((tr) => tr.addEventListener('click', () => {
       S.open = S.open === tr.dataset.open ? null : tr.dataset.open; renderStandings();
     }));

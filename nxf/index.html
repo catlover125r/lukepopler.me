@@ -93,6 +93,16 @@
       .two { grid-template-columns: 1fr; gap: 0; }
       .hide-sm { display: none; }
     }
+    /* Phones: the whole draft board fits across the screen. Last names only,
+       no schools, tighter cells. */
+    @media (max-width: 600px) {
+      .board-wrap { overflow-x: visible; }
+      table.board { min-width: 0; width: 100%; }
+      table.board th, table.board td { font-size: 0.72em; padding: 4px 3px 4px 0; overflow-wrap: anywhere; hyphens: auto; }
+      table.board th:first-child, table.board td.rd { width: 1.9em !important; }
+      table.board td.now { padding-left: 2px; }
+      table.board .school, table.board .fn { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -245,7 +255,12 @@
         const p = cells[`${rd}:${u}`];
         const now = !d.done && d.race === race && d.round === rd && d.onClock === u;
         const cls = [now ? 'now' : '', u === S.auth.username ? 'mine' : ''].join(' ');
-        if (p) { const r = S.byId[p.runner]; return `<td class="${cls}">${esc(r.name)}<br><span class="school">${esc(r.school)}${p.auto ? ', auto' : ''}</span></td>`; }
+        if (p) {
+          const r = S.byId[p.runner];
+          const sp = r.name.indexOf(' ');
+          const nm = sp > 0 ? `<span class="fn">${esc(r.name.slice(0, sp))} </span>${esc(r.name.slice(sp + 1))}` : esc(r.name);
+          return `<td class="${cls}">${nm}<br><span class="school">${esc(r.school)}${p.auto ? ', auto' : ''}</span></td>`;
+        }
         return `<td class="${cls}">${now ? '<i>picking</i>' : ''}</td>`;
       }).join('');
       rows += `<tr><td class="rd">${rd}<span class="dir">${overall % 2 ? '→' : '←'}</span></td>${tds}</tr>`;

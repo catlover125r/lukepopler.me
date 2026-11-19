@@ -143,7 +143,8 @@
   const D = () => S.board.draft;
   const taken = () => new Set(D().picks.map((p) => p.runner));
   const logoImg = (r) => `<img class="logo" src="/nxf/logos/${esc(r.logo)}.svg" alt="" loading="lazy">`;
-  const pr10 = (r) => r.pr10k ? esc(r.pr10k) : r.pr10kxc ? `${esc(r.pr10kxc)} <span class="xc">XC</span>` : '–';
+  // XC PR at the race distance: 10K for men, 6K for women.
+  const xcpr = (r) => esc((r.race === 'men' ? r.pr10kxc : r.pr6kxc) || '–');
 
   function renderLock() {
     const lock = new Date(meet().lock);
@@ -273,7 +274,7 @@
       left = `${statusBox()}
         <p class="err" id="draftMsg">${esc(S.msg)}</p>
         <h2>Your team</h2><hr>
-        ${mine.length ? `<table><tbody>${mine.map((r) => `<tr><td>${esc(r.name)}<br><span class="school">${esc(r.school)}</span></td><td class="r school">${r.race === 'men' ? "Men's 10K" : "Women's 6K"}</td></tr>`).join('')}</tbody></table>` : ''}
+        ${mine.length ? `<table><tbody>${mine.map((r) => `<tr><td>${esc(r.name)}<br><span class="school">${esc(r.school)}</span></td><td class="r school">${r.race === 'men' ? "Men's 10K" : "Women's 6K"}</td><td class="pr r">${xcpr(r)}</td></tr>`).join('')}</tbody></table>` : ''}
         <p style="margin-top:8px">${nd.men} men, ${nd.women} women. ${needLine}</p>
         <h2>Draft board</h2><hr>
         ${boardHTML()}`;
@@ -331,9 +332,10 @@
         <td class="rank">${r.rank || ''}</td>
         <td>${esc(r.name)}<br><span class="school">${logoImg(r)}${esc(r.school)}${r.ind ? ', individual qualifier' : ''}</span></td>
         <td class="hide-sm school">${r.race === 'men' ? 'Men' : 'Women'}</td>
+        <td class="pr r">${xcpr(r)}</td>
         <td class="act">${onClock ? `<button class="small" data-pick="${r.id}" ${ok ? '' : 'disabled'}>Draft</button>` : ''}</td></tr>`;
     }).join('');
-    $('#pool').innerHTML = rows ? `<table><tbody>${rows}</tbody></table>` : '<p class="muted">No runners match.</p>';
+    $('#pool').innerHTML = rows ? `<table><thead><tr><th>Rank</th><th>Runner</th><th class="hide-sm">Race</th><th class="r">XC PR</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="muted">No runners match.</p>';
     $('#pool').querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => pick(b.dataset.pick)));
   }
 
@@ -396,18 +398,17 @@
         <td class="rank">${r.rank || ''}</td>
         <td><a href="${esc(r.tfrrs)}" target="_blank" rel="noopener">${esc(r.name)}</a><br><span class="school">${esc(r.year || '')}${r.ind ? `${r.year ? ', ' : ''}individual qualifier` : ''}</span></td>
         <td class="team">${logoImg(r)}${esc(r.school)}</td>
-        <td class="pr r">${pr10(r)}</td>
-        ${women ? `<td class="pr r hide-sm">${esc(r.pr6kxc || '–')}</td>` : ''}
+        <td class="pr r">${xcpr(r)}</td>
         <td class="school">${by ? esc(first(by)) : ''}</td></tr>`;
     }).join('');
     $('#app').innerHTML = `<div class="narrow" style="max-width:820px">
       <h2>Research</h2><hr>
-      <p>Every runner in the field. Rank is FloTrack's final individual ranking before NCAAs, published November 17. Unranked runners are listed by their best cross country time at the race distance. 10K PR is the track 10,000m; runners without one show their best 10K cross country time instead, marked XC. PRs come from TFRRS, and each name links to the runner's TFRRS page.</p>
+      <p>Every runner in the field. Rank is FloTrack's final individual ranking before NCAAs, published November 17. Unranked runners are listed by their XC PR. XC PR is each runner's best cross country time at the distance they race Saturday: 10K for men, 6K for women. PRs come from TFRRS, and each name links to the runner's TFRRS page.</p>
       <div class="filters">
         <span class="nav">${[['men', "Men's 10K"], ['women', "Women's 6K"]].map(([k, l]) => `<a href="#" data-rf="${k}" class="${race === k ? 'on' : ''}">${l}</a>`).join(' · ')}</span>
         <input type="search" id="rq" placeholder="Search name or school" value="${esc(S.rq || '')}">
       </div>
-      <table><thead><tr><th>Rank</th><th>Runner</th><th>Team</th><th class="r">10K PR</th>${women ? '<th class="r hide-sm">6K XC PR</th>' : ''}<th>Drafted</th></tr></thead>
+      <table><thead><tr><th>Rank</th><th>Runner</th><th>Team</th><th class="r">${women ? '6K' : '10K'} XC PR</th><th>Drafted</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="6" class="muted">No runners match.</td></tr>`}</tbody></table>
       <p class="muted" style="margin-top:12px">${list.length} runners.</p>
     </div>`;

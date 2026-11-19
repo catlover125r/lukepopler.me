@@ -87,7 +87,7 @@
     .flips { display: flex; gap: 11px; flex-wrap: wrap; margin-bottom: 10px; }
     .unit { display: inline-flex; gap: 2px; position: relative; padding-bottom: 18px; }
     .unit small { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: 0.75em; color: #666; }
-    .flip { position: relative; width: 35px; height: 51px; perspective: 240px; font: bold 37px/51px Georgia, "Times New Roman", serif; color: #000; }
+    .flip { position: relative; width: 35px; height: 51px; perspective: 240px; font: bold 40px/51px "Times New Roman", Times, serif; font-variant-numeric: lining-nums tabular-nums; color: #000; }
     .flip .half { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; background: #fff; border: 1px solid #000; box-sizing: border-box; }
     .flip .half b { display: block; height: 51px; margin-left: -1px; margin-right: -1px; text-align: center; font-weight: bold; }
     .flip .top, .flip .ftop { top: 0; border-radius: 3px 3px 0 0; border-bottom-color: #999; }
@@ -102,7 +102,7 @@
     @keyframes flipBottom { from { transform: rotateX(90deg); } to { transform: rotateX(0); } }
     @media (max-width: 480px) {
       .flips { gap: 8px; }
-      .flip { width: 27px; height: 40px; font-size: 29px; line-height: 40px; }
+      .flip { width: 27px; height: 40px; font-size: 31px; line-height: 40px; }
       .flip .half b { height: 40px; }
       .flip .bottom b, .flip .fbottom b { margin-top: -20px; }
     }
@@ -196,7 +196,7 @@
     const unit = (k, label) => `<span class="unit" data-unit="${k}">${flipDigit()}${flipDigit()}<small>${label}</small></span>`;
     return `<div class="flipclock"><p class="flip-label">${esc(t.label)}</p>
       <div class="flips">${unit('d', 'Days')}${unit('h', 'Hours')}${unit('m', 'Min')}${unit('s', 'Sec')}</div>
-      <p class="muted">${esc(t.note)}</p></div>`;
+      </div>`;
   }
   function setDigit(el, v) {
     const q = (c) => el.querySelector(c + ' b');

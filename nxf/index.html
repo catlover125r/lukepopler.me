@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NXF Fantasy XC</title>
+<meta name="description" content="NXF: fantasy cross country for the 2026 NCAA Division I Championships. Draft seven runners under the cap, low score wins.">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232f5d3a'/%3E%3Cpath d='M9 25V7l14 6-14 6' fill='%23e0592a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #f2eee3;
+  --card: #fffdf7;
+  --ink: #1b1f1a;
+  --muted: #6a6e63;
+  --line: #d9d3c2;
+  --green: #2f5d3a;
+  --green-soft: #dde7da;
+  --flag: #d9541f;
+  --flag-soft: #f8e1d5;
+  --men: #2b4f7a;
+  --women: #8a2f5b;
+  --shadow: 0 1px 0 rgba(0,0,0,.04), 0 6px 18px -10px rgba(40,30,10,.35);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #151815; --card: #1e221e; --ink: #ece9df; --muted: #9a9e92; --line: #343a33;
+    --green: #7fb58a; --green-soft: #233528; --flag: #f07a45; --flag-soft: #3a2418;
+    --men: #8fb3e0; --women: #e39abf; --shadow: 0 1px 0 rgba(0,0,0,.3);
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #151815; --card: #1e221e; --ink: #ece9df; --muted: #9a9e92; --line: #343a33;
+  --green: #7fb58a; --green-soft: #233528; --flag: #f07a45; --flag-soft: #3a2418;
+  --men: #8fb3e0; --women: #e39abf; --shadow: 0 1px 0 rgba(0,0,0,.3);
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px 64px; }
+.cond { font-family: "Barlow Condensed", sans-serif; }
+.num { font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+/* masthead */
+header.top {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 28px 0 18px; border-bottom: 3px solid var(--ink);
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand svg { width: 44px; height: 44px; flex: none; }
+.brand h1 { margin: 0; font: 800 44px/0.9 "Barlow Condensed", sans-serif; letter-spacing: .5px; }
+.brand .sub { font: 600 14px/1.2 "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); }
+.meetline { text-align: right; font-size: 13px; color: var(--muted); }
+.meetline b { color: var(--ink); font-weight: 600; }
+.clock { display: inline-block; margin-top: 4px; padding: 3px 10px; border-radius: 99px; background: var(--flag); color: #fff; font: 700 15px/1.3 "Barlow Condensed", sans-serif; letter-spacing: .6px; text-transform: uppercase; }
+.clock.done { background: var(--green); }
+
+nav.tabs { display: flex; gap: 4px; margin: 18px 0 20px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+nav.tabs button {
+  border: 0; background: none; padding: 10px 14px; cursor: pointer; white-space: nowrap;
+  font: 700 18px/1 "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: 1px; color: var(--muted);
+  border-bottom: 3px solid transparent; margin-bottom: -1px;
+}
+nav.tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--flag); }
+nav.tabs .spacer { flex: 1; }
+nav.tabs .who { align-self: center; font-size: 13px; color: var(--muted); white-space: nowrap; padding: 0 4px; }
+nav.tabs .who a { color: var(--muted); }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+.btn {
+  border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer; background: var(--ink); color: var(--paper);
+  font: 700 17px/1 "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: 1px;
+}
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.flag { background: var(--flag); color: #fff; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.field label { display: block; font: 700 13px/1 "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin: 0 0 6px; }
+.field input, .field select, .field textarea, input.search, select.inline {
+  width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card);
+}
+.field { margin-bottom: 14px; }
+.err { color: var(--flag); font-size: 14px; min-height: 20px; }
+.muted { color: var(--muted); }
+.tag { display: inline-block; font: 700 11px/1 "Barlow Condensed", sans-serif; letter-spacing: 1px; text-transform: uppercase; padding: 3px 6px 2px; border-radius: 4px; }
+.tag.men { background: color-mix(in srgb, var(--men) 15%, transparent); color: var(--men); }
+.tag.women { background: color-mix(in srgb, var(--women) 15%, transparent); color: var(--women); }
+.tag.ind { background: var(--green-soft); color: var(--green); }
+
+/* login */
+.login { max-width: 400px; margin: 48px auto 0; padding: 26px; }
+.login h2 { margin: 0 0 4px; font: 800 30px/1 "Barlow Condensed", sans-serif; text-transform: uppercase; }
+.login p { margin: 0 0 20px; color: var(--muted); }
+
+/* team builder */
+.builder { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 20px; align-items: start; }
+@media (max-width: 860px) { .builder { grid-template-columns: 1fr; } }
+.panel { padding: 18px; }
+.panel h3 { margin: 0 0 12px; font: 800 22px/1 "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .5px; }
+.budget { margin-bottom: 14px; }
+.budget .row { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.budget .row b { color: var(--ink); font-size: 15px; }
+.bar { height: 10px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--green); border-radius: 99px; transition: width .25s; }
+.bar.over i { background: var(--flag); }
+.checks { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
+.check { font-size: 12px; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+.check.ok { border-color: var(--green); color: var(--green); background: var(--green-soft); }
+
+.bibs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.bib {
+  position: relative; min-height: 112px; padding: 14px 10px 10px; border-radius: 6px;
+  background: #fff; color: #1b1f1a; border: 1px solid #d6d0bf; text-align: center;
+  display: flex; flex-direction: column; justify-content: space-between;
+}
+.bib::before, .bib::after, .bib .p1, .bib .p2 { content: ""; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #c9c2ad; top: 6px; }
+.bib::before { left: 7px; } .bib::after { right: 7px; }
+.bib .p1, .bib .p2 { top: auto; bottom: 6px; } .bib .p1 { left: 7px; } .bib .p2 { right: 7px; }
+.bib .band { position: absolute; left: 0; right: 0; top: 0; height: 5px; border-radius: 6px 6px 0 0; }
+.bib.men .band { background: #2b4f7a; } .bib.women .band { background: #8a2f5b; }
+.bib .no { font: 800 34px/1 "Barlow Condensed", sans-serif; letter-spacing: 1px; }
+.bib .nm { font-weight: 600; font-size: 13px; line-height: 1.2; }
+.bib .sc { font-size: 11px; color: #6a6e63; }
+.bib .px { font: 700 14px/1 "Barlow Condensed", sans-serif; }
+.bib .x { position: absolute; right: 4px; top: 8px; border: 0; background: none; cursor: pointer; font-size: 16px; line-height: 1; color: #8a8471; padding: 4px; }
+.bib.empty { background: transparent; border: 2px dashed var(--line); color: var(--muted); justify-content: center; }
+.bib.empty::before, .bib.empty::after, .bib.empty .p1, .bib.empty .p2 { display: none; }
+.bib .place { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); background: var(--ink); color: var(--paper); font: 700 12px/1 "Barlow Condensed", sans-serif; padding: 4px 8px; border-radius: 99px; letter-spacing: .5px; white-space: nowrap; }
+.bib.scoring .place { background: var(--flag); color: #fff; }
+
+.champs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+@media (max-width: 420px) { .champs { grid-template-columns: 1fr; } }
+.savebar { display: flex; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+.savebar .msg { font-size: 14px; color: var(--muted); }
+
+.filters { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: var(--card); padding: 8px 12px; cursor: pointer; font: 700 15px/1 "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+input.search { flex: 1; min-width: 140px; padding: 8px 12px; }
+.pool { max-height: 640px; overflow-y: auto; border-top: 1px solid var(--line); }
+.tier { position: sticky; top: 0; z-index: 1; background: var(--card); padding: 10px 2px 6px; font: 800 15px/1 "Barlow Condensed", sans-serif; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
+.runner { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 40px; gap: 10px; align-items: center; padding: 8px 2px; border-bottom: 1px solid var(--line); }
+.runner .b { font: 700 18px/1 "Barlow Condensed", sans-serif; color: var(--muted); }
+.runner .n { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.runner .s { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.runner .pr { font: 700 18px/1 "Barlow Condensed", sans-serif; }
+.runner .add { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-size: 20px; line-height: 1; }
+.runner .add:hover:not(:disabled) { border-color: var(--green); color: var(--green); }
+.runner .add.on { background: var(--green); border-color: var(--green); color: #fff; }
+.runner .add:disabled { opacity: .3; cursor: default; }
+.runner.off { opacity: .5; }
+
+/* standings */
+.standings { padding: 4px 0; }
+.st-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.st-row:last-child { border-bottom: 0; }
+.st-row .rk { font: 800 30px/1 "Barlow Condensed", sans-serif; color: var(--muted); }
+.st-row.first .rk { color: var(--flag); }
+.st-row .nm { font-weight: 600; font-size: 16px; }
+.st-row .meta { font-size: 13px; color: var(--muted); }
+.st-row .tot { font: 800 32px/1 "Barlow Condensed", sans-serif; text-align: right; }
+.st-row .tot small { display: block; font: 500 11px/1.4 "IBM Plex Sans", sans-serif; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; }
+.st-row.you { background: var(--green-soft); }
+.st-detail { padding: 6px 18px 22px 78px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 60%, transparent); }
+@media (max-width: 600px) { .st-detail { padding-left: 18px; } }
+.st-detail ul { list-style: none; margin: 0; padding: 0; }
+.st-detail li { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 10px; padding: 5px 0; font-size: 14px; border-bottom: 1px dashed var(--line); }
+.st-detail li .pl { font: 700 16px/1.2 "Barlow Condensed", sans-serif; }
+.st-detail li.cnt .pl { color: var(--flag); }
+.banner { padding: 12px 16px; border-radius: 10px; background: var(--flag-soft); border: 1px solid color-mix(in srgb, var(--flag) 35%, transparent); margin-bottom: 16px; font-size: 14px; }
+.banner.green { background: var(--green-soft); border-color: color-mix(in srgb, var(--green) 35%, transparent); }
+
+/* rules */
+.rules { padding: 22px; max-width: 720px; }
+.rules h3 { font: 800 22px/1 "Barlow Condensed", sans-serif; text-transform: uppercase; margin: 22px 0 8px; }
+.rules h3:first-child { margin-top: 0; }
+.rules p, .rules li { color: var(--ink); }
+.rules .ex { font-size: 14px; background: var(--paper); border-radius: 8px; padding: 12px 14px; }
+
+.admin { padding: 20px; }
+.admin textarea { min-height: 200px; font: 13px/1.4 "IBM Plex Mono", monospace; }
+.admin .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 720px) { .admin .two { grid-template-columns: 1fr; } }
+
+footer { margin-top: 40px; font-size: 12px; color: var(--muted); }
+footer a { color: var(--muted); }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="9" fill="var(--green)"/><path d="M13 35V9l20 8.5L13 26" fill="var(--flag)"/><path d="M13 35V9" stroke="var(--paper)" stroke-width="2.5" stroke-linecap="round"/></svg>
+      <div>
+        <h1>NXF</h1>
+        <div class="sub">Fantasy Cross Country</div>
+      </div>
+    </div>
+    <div class="meetline" id="meetline"></div>
+  </header>
+
+  <div id="app"><p class="muted" style="margin-top:32px">Loading the field…</p></div>
+
+  <footer>
+    Prices are NXF's own estimates of fall form, not an official ranking. Field from the NCAA's 2026 selections and published season previews. Not affiliated with the NCAA.
+    · <a href="/">lukepopler.me</a>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const API = '/api/nxf/';
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+    del(k) { try { localStorage.removeItem(k); } catch {} },
+  };
+
+  const S = {
+    field: null, byId: {}, auth: store.get('nxf.auth'), board: null,
+    tab: store.get('nxf.tab') || 'team',
+    picks: [], menTeam: '', womenTeam: '', dirty: false,
+    filter: 'all', q: '', open: null,
+  };
+
+  async function api(op, { method = 'GET', body, headers = {}, query = '' } = {}) {
+    const h = { ...headers };
+    if (S.auth) h.Authorization = `Bearer ${S.auth.token}`;
+    if (body) h['Content-Type'] = 'application/json';
+    const r = await fetch(`${API}?op=${op}${query}`, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
+    const j = await r.json().catch(() => ({ error: 'Network error.' }));
+    if (!r.ok) { const e = new Error(j.error || 'Something went wrong.'); e.status = r.status; throw e; }
+    return j;
+  }
+
+  const meet = () => S.field.meet;
+  const isLocked = () => Date.now() >= Date.parse(meet().lock);
+  const cost = (ids) => ids.reduce((s, id) => s + (S.byId[id]?.price || 0), 0);
+  const counts = (ids) => {
+    const men = ids.filter((id) => S.byId[id]?.race === 'men').length;
+    return { men, women: ids.length - men };
+  };
+  const ord = (n) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+
+  // ---------- masthead + clock ----------
+  function renderMeet() {
+    const m = meet();
+    const lock = new Date(m.lock);
+    const left = lock - Date.now();
+    let clock;
+    if (left <= 0) clock = '<span class="clock done">Picks locked</span>';
+    else {
+      const d = Math.floor(left / 864e5), h = Math.floor(left / 36e5) % 24, mi = Math.floor(left / 6e4) % 60, se = Math.floor(left / 1e3) % 60;
+      clock = `<span class="clock">Locks in ${d ? d + 'd ' : ''}${h}h ${String(mi).padStart(2, '0')}m ${String(se).padStart(2, '0')}s</span>`;
+    }
+    const when = lock.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+    $('#meetline').innerHTML = `<b>${esc(m.name)}</b><br>${esc(m.place)} · picks lock ${esc(when)}<br>${clock}`;
+  }
+
+  // ---------- login ----------
+  function renderLogin(err = '') {
+    $('#app').innerHTML = `
+      <form class="card login" id="loginForm" autocomplete="on">
+        <h2>Sign in</h2>
+        <p>Use the username and password Luke texted you.</p>
+        <div class="field"><label for="u">Username</label><input id="u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+        <div class="field"><label for="pw">Password</label><input id="pw" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required></div>
+        <div class="err" id="loginErr">${esc(err)}</div>
+        <button class="btn flag" style="width:100%">Enter the league</button>
+      </form>`;
+    $('#loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector('button');
+      btn.disabled = true;
+      try {
+        S.auth = null;
+        const out = await api('login', { method: 'POST', body: { username: $('#u').value.trim(), password: $('#pw').value.trim() } });
+        S.auth = out; store.set('nxf.auth', out);
+        await loadBoard(true);
+        renderApp();
+      } catch (er) { $('#loginErr').textContent = er.message; btn.disabled = false; }
+    });
+  }
+
+  async function loadBoard(resetPicks) {
+    S.board = await api('board');
+    const me = S.board.members.find((m) => m.you);
+    if (me && (resetPicks || !S.dirty)) {
+      S.picks = me.picks || []; S.menTeam = me.menTeam || ''; S.womenTeam = me.womenTeam || ''; S.dirty = false;
+    }
+  }
+
+  // ---------- shell ----------
+  function renderApp() {
+    const tabs = [['team', 'My Team'], ['standings', 'Standings'], ['rules', 'How it works']];
+    $('#app').innerHTML = `
+      <nav class="tabs" role="tablist">
+        ${tabs.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${l}</button>`).join('')}
+        <span class="spacer"></span>
+        <span class="who">${esc(S.auth.name)} · <a href="#" id="logout">sign out</a></span>
+      </nav>
+      <div id="view"></div>`;
+    $('#app').querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
+      S.tab = b.dataset.tab; store.set('nxf.tab', S.tab); renderApp();
+    }));
+    $('#logout').addEventListener('click', (e) => { e.preventDefault(); store.del('nxf.auth'); S.auth = null; renderLogin(); });
+    if (S.tab === 'team') renderTeam();
+    else if (S.tab === 'standings') renderStandings();
+    else renderRules();
+  }
+
+  // ---------- my team ----------
+  function placeOf(id) {
+    const r = S.byId[id]; const res = S.board?.results;
+    return r && res ? res[r.race][id] || null : null;
+  }
+
+  function bibHTML(id, { removable, scoring } = {}) {
+    const r = S.byId[id];
+    const pl = placeOf(id);
+    return `<div class="bib ${r.race} ${scoring ? 'scoring' : ''}">
+      <span class="band"></span><span class="p1"></span><span class="p2"></span>
+      ${removable ? `<button class="x" data-rm="${r.id}" aria-label="Remove ${esc(r.name)}">×</button>` : ''}
+      <div class="no">${r.bib}</div>
+      <div><div class="nm">${esc(r.name)}</div><div class="sc">${esc(r.school)}</div></div>
+      <div class="px">$${r.price}</div>
+      ${pl ? `<span class="place">${ord(pl)}</span>` : ''}
+    </div>`;
+  }
+
+  function renderTeam() {
+    const m = meet(); const lockedNow = isLocked();
+    const c = cost(S.picks); const cnt = counts(S.picks);
+    const left = m.cap - c;
+    const slots = [];
+    for (let i = 0; i < m.rosterSize; i++) {
+      slots.push(S.picks[i] ? bibHTML(S.picks[i], { removable: !lockedNow }) : `<div class="bib empty"><div class="cond" style="font-size:18px;font-weight:700">Open spot</div><div style="font-size:12px">${lockedNow ? '' : 'Add a runner →'}</div></div>`);
+    }
+    const ok = (b) => (b ? 'check ok' : 'check');
+    const ready = S.picks.length === m.rosterSize && cnt.men >= m.minEach && cnt.women >= m.minEach;
+    const teamSel = (key, list, label) => `<div class="field" style="margin:0"><label>${label}</label>
+      <select data-team="${key}" ${lockedNow ? 'disabled' : ''}><option value="">No pick</option>${list.map((t) => `<option ${S[key] === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`;
+
+    $('#view').innerHTML = `
+      ${lockedNow ? '<div class="banner green">Picks are locked. Good luck out there. Check Standings once results go up.</div>' : ''}
+      <div class="builder">
+        <section class="card panel">
+          <h3>Your seven</h3>
+          <div class="budget">
+            <div class="row"><span>Salary used</span><span><b class="num">$${c}</b> / $${m.cap} · <span class="num">$${left}</span> left</span></div>
+            <div class="bar ${c > m.cap ? 'over' : ''}"><i style="width:${Math.min(100, (c / m.cap) * 100)}%"></i></div>
+          </div>
+          <div class="checks">
+            <span class="${ok(S.picks.length === m.rosterSize)}">${S.picks.length}/${m.rosterSize} runners</span>
+            <span class="${ok(cnt.men >= m.minEach)}">${cnt.men} men (min ${m.minEach})</span>
+            <span class="${ok(cnt.women >= m.minEach)}">${cnt.women} women (min ${m.minEach})</span>
+          </div>
+          <div class="bibs" id="bibs">${slots.join('')}</div>
+          <div class="champs">
+            ${teamSel('menTeam', S.field.menTeams, "Men's team champ (−10)")}
+            ${teamSel('womenTeam', S.field.womenTeams, "Women's team champ (−10)")}
+          </div>
+          ${lockedNow ? '' : `<div class="savebar">
+            <button class="btn flag" id="save" ${S.dirty ? '' : 'disabled'}>${S.dirty ? 'Save team' : 'Saved'}</button>
+            <span class="msg" id="saveMsg">${ready ? 'Roster is legal.' : 'You can save a partial roster and finish later.'}</span>
+          </div>`}
+        </section>
+
+        <section class="card panel">
+          <h3>The field</h3>
+          <div class="filters">
+            <div class="seg">${[['all', 'All'], ['men', 'Men 10K'], ['women', 'Women 6K']].map(([k, l]) => `<button data-f="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('')}</div>
+            <input class="search" id="q" placeholder="Search name or school" value="${esc(S.q)}">
+          </div>
+          <div class="pool" id="pool"></div>
+        </section>
+      </div>`;
+
+    $('#view').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => toggle(b.dataset.rm)));
+    $('#view').querySelectorAll('[data-team]').forEach((s) => s.addEventListener('change', () => { S[s.dataset.team] = s.value; S.dirty = true; renderTeam(); }));
+    $('#view').querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => { S.filter = b.dataset.f; renderTeam(); }));
+    $('#q').addEventListener('input', (e) => { S.q = e.target.value; renderPool(); });
+    const sv = $('#save'); if (sv) sv.addEventListener('click', save);
+    renderPool();
+  }
+
+  function renderPool() {
+    const m = meet(); const lockedNow = isLocked();
+    const left = m.cap - cost(S.picks);
+    const full = S.picks.length >= m.rosterSize;
+    const q = S.q.trim().toLowerCase();
+    const list = S.field.runners.filter((r) => (S.filter === 'all' || r.race === S.filter) && (!q || (r.name + ' ' + r.school).toLowerCase().includes(q)));
+    const tiers = [...new Set(list.map((r) => r.price))].sort((a, b) => b - a);
+    const html = tiers.map((p) => `<div class="tier">$${p} tier</div>` + list.filter((r) => r.price === p).map((r) => {
+      const on = S.picks.includes(r.id);
+      const can = on || (!full && r.price <= left);
+      return `<div class="runner ${can || lockedNow ? '' : 'off'}">
+        <span class="b">${r.bib}</span>
+        <div style="min-width:0"><div class="n">${esc(r.name)}</div><div class="s"><span class="tag ${r.race}">${r.race === 'men' ? 'M' : 'W'}</span> ${esc(r.school)}${r.ind ? ' <span class="tag ind">Indiv.</span>' : ''}</div></div>
+        <span class="pr">$${r.price}</span>
+        <button class="add ${on ? 'on' : ''}" data-add="${r.id}" ${lockedNow || !can ? 'disabled' : ''} aria-label="${on ? 'Remove' : 'Add'} ${esc(r.name)}">${on ? '✓' : '+'}</button>
+      </div>`;
+    }).join('')).join('');
+    $('#pool').innerHTML = html || '<p class="muted" style="padding:12px 2px">No runners match.</p>';
+    $('#pool').querySelectorAll('[data-add]').forEach((b) => b.addEventListener('click', () => toggle(b.dataset.add)));
+  }
+
+  function toggle(id) {
+    if (isLocked()) return;
+    const i = S.picks.indexOf(id);
+    if (i >= 0) S.picks.splice(i, 1);
+    else if (S.picks.length < meet().rosterSize && cost(S.picks) + S.byId[id].price <= meet().cap) S.picks.push(id);
+    S.dirty = true;
+    const scroll = $('#pool')?.scrollTop || 0;
+    renderTeam();
+    $('#pool').scrollTop = scroll;
+  }
+
+  async function save() {
+    const b = $('#save'); b.disabled = true; b.textContent = 'Saving…';
+    try {
+      const out = await api('roster', { method: 'POST', body: { picks: S.picks, menTeam: S.menTeam, womenTeam: S.womenTeam } });
+      S.dirty = false; await loadBoard(true); renderTeam();
+      $('#saveMsg').textContent = out.ready ? 'Saved. Your roster is legal.' : 'Saved. Finish your seven before the gun.';
+    } catch (e) {
+      if (e.status === 401) return signOutExpired();
+      b.disabled = false; b.textContent = 'Save team'; $('#saveMsg').textContent = e.message;
+    }
+  }
+
+  // ---------- standings ----------
+  function renderStandings() {
+    const B = S.board; const m = meet();
+    const res = B.results;
+    const hasRes = Object.keys(res.men).length + Object.keys(res.women).length > 0;
+    let banner;
+    if (!B.locked) banner = `<div class="banner">Rosters stay hidden until picks lock. Right now you can see who's turned in a full team.</div>`;
+    else if (!hasRes) banner = `<div class="banner green">Picks are locked. Scores show up once results are posted.</div>`;
+    else banner = `<div class="banner ${res.final ? 'green' : ''}">${res.final ? 'Final results.' : 'Provisional results. Runners not posted yet count as DNF.'} Updated ${new Date(res.updated).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.${res.menTeam || res.womenTeam ? ` Team champs: ${[res.menTeam && 'men ' + esc(res.menTeam), res.womenTeam && 'women ' + esc(res.womenTeam)].filter(Boolean).join(', ')}.` : ''}</div>`;
+
+    let rank = 0;
+    const rows = B.members.map((p, i) => {
+      if (p.total != null) rank = i + 1;
+      const meta = B.locked || p.you
+        ? `${p.count}/${m.rosterSize} runners · $${p.cost}${p.bonus ? ` · −${p.bonus} team bonus` : ''}`
+        : (p.ready ? 'Roster in ✓' : `${p.count}/${m.rosterSize} picked`);
+      const open = S.open === p.username && p.picks;
+      let detail = '';
+      if (open) {
+        const sorted = p.places.slice().sort((a, b) => (a.place || 999) - (b.place || 999));
+        detail = `<div class="st-detail"><ul>${sorted.map((x, j) => {
+          const r = S.byId[x.id];
+          return `<li class="${hasRes && j < m.scorers ? 'cnt' : ''}"><span class="pl">${x.place ? ord(x.place) : (hasRes ? 'DNF' : '—')}</span><span>${esc(r.name)} <span class="muted">· ${esc(r.school)}</span></span><span class="tag ${r.race}">${r.race === 'men' ? 'M' : 'W'} $${r.price}</span></li>`;
+        }).join('')}</ul>
+        <p class="muted" style="font-size:13px;margin:10px 0 0">Team champ picks: men ${esc(p.menTeam || 'none')}, women ${esc(p.womenTeam || 'none')}.</p></div>`;
+      }
+      return `<div class="st-row ${p.you ? 'you' : ''} ${p.total != null && rank === 1 ? 'first' : ''}" data-open="${esc(p.username)}">
+          <span class="rk">${p.total != null ? rank : '–'}</span>
+          <div><div class="nm">${esc(p.name)}${p.you ? ' <span class="muted" style="font-weight:400">(you)</span>' : ''}</div><div class="meta">${meta}</div></div>
+          <div class="tot">${p.total != null ? p.total : '—'}<small>${p.total != null ? 'points' : ''}</small></div>
+        </div>${detail}`;
+    }).join('');
+    $('#view').innerHTML = `${banner}<div class="card standings">${rows || '<p class="muted" style="padding:18px">No one here yet.</p>'}</div>
+      <p class="muted" style="font-size:13px">${B.locked ? 'Tap a team to see its runners.' : ''} Low score wins, like real cross country.</p>`;
+    $('#view').querySelectorAll('[data-open]').forEach((r) => r.addEventListener('click', () => {
+      S.open = S.open === r.dataset.open ? null : r.dataset.open; renderStandings();
+    }));
+  }
+
+  // ---------- rules ----------
+  function renderRules() {
+    const m = meet();
+    $('#view').innerHTML = `<div class="card rules">
+      <h3>The game</h3>
+      <p>Draft ${m.rosterSize} runners from the ${esc(m.name)} field with a $${m.cap} salary cap. You need at least ${m.minEach} men and ${m.minEach} women. Every runner has a price from $6 to $25 based on how they've raced this fall.</p>
+      <h3>Scoring</h3>
+      <p>It's scored like a real cross country meet. Each runner earns their overall finishing place in their own race (the men's 10K or the women's 6K), individual qualifiers included. Your best ${m.scorers} places add up to your score, and the other two are your displacers. <b>Lowest score wins.</b></p>
+      <ul>
+        <li>Pick the men's or women's team champion correctly and knock ${m.teamBonus} points off for each.</li>
+        <li>A runner who doesn't start or doesn't finish counts as ${m.dnf}th.</li>
+        <li>Ties go to the better 6th runner.</li>
+      </ul>
+      <div class="ex">Example: your runners place 3rd, 11th, 18th, 40th, 52nd, 77th and 120th. Your top five add to 124. If you also had the women's team champ, you finish with 114.</div>
+      <h3>Deadline</h3>
+      <p>Picks lock at ${esc(new Date(m.lock).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }))}, before the first gun. You can change your team as many times as you like until then. Everyone's roster becomes visible when picks lock.</p>
+    </div>`;
+  }
+
+  // ---------- admin (#admin) ----------
+  function renderAdmin() {
+    const key = store.get('nxf.admin') || '';
+    $('#app').innerHTML = `<div class="card admin">
+      <h3 class="cond" style="font-size:24px;margin:0 0 12px">Results desk</h3>
+      <div class="field"><label>Admin key</label><input id="ak" type="password" value="${esc(key)}"></div>
+      <div class="two">
+        <div class="field"><label>Women's 6K finish order (paste, one per line)</label><textarea id="rw"></textarea></div>
+        <div class="field"><label>Men's 10K finish order (paste, one per line)</label><textarea id="rm"></textarea></div>
+      </div>
+      <div class="two">
+        <div class="field"><label>Women's team champ</label><select id="tw"><option value=""></option>${S.field.womenTeams.map((t) => `<option>${esc(t)}</option>`).join('')}</select></div>
+        <div class="field"><label>Men's team champ</label><select id="tm"><option value=""></option>${S.field.menTeams.map((t) => `<option>${esc(t)}</option>`).join('')}</select></div>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;margin-bottom:14px"><input type="checkbox" id="fin"> Results are final</label>
+      <div class="savebar" style="margin:0"><button class="btn ghost" id="loadRaw">Load last paste</button><button class="btn flag" id="post">Post results</button><span class="msg" id="am"></span></div>
+      <p class="muted" style="font-size:13px">Lines that start with a number use that number as the place. Otherwise the line order is the place. Names are matched to the NXF pool, so extra columns are fine.</p>
+    </div>`;
+    const hdr = () => { store.set('nxf.admin', $('#ak').value); return { 'x-admin-key': $('#ak').value }; };
+    api('results').then((r) => { $('#tw').value = r.womenTeam || ''; $('#tm').value = r.menTeam || ''; $('#fin').checked = !!r.final; }).catch(() => {});
+    $('#loadRaw').addEventListener('click', async () => {
+      try { const r = await api('results-raw', { headers: hdr() }); $('#rw').value = r.women; $('#rm').value = r.men; } catch (e) { $('#am').textContent = e.message; }
+    });
+    $('#post').addEventListener('click', async () => {
+      try {
+        const out = await api('results', { method: 'POST', headers: hdr(), body: { women: $('#rw').value, men: $('#rm').value, womenTeam: $('#tw').value, menTeam: $('#tm').value, final: $('#fin').checked } });
+        $('#am').textContent = `Posted. Matched ${out.matched.women} women and ${out.matched.men} men from the pool.`;
+      } catch (e) { $('#am').textContent = e.message; }
+    });
+  }
+
+  function signOutExpired() { store.del('nxf.auth'); S.auth = null; renderLogin('Your session ran out. Sign in again.'); }
+
+  async function boot() {
+    try {
+      S.field = await api('field');
+    } catch (e) { $('#app').innerHTML = `<p class="err" style="margin-top:32px">${esc(e.message)}</p>`; return; }
+    S.byId = Object.fromEntries(S.field.runners.map((r) => [r.id, r]));
+    renderMeet(); setInterval(renderMeet, 1000);
+    if (location.hash === '#admin') return renderAdmin();
+    if (!S.auth) return renderLogin();
+    try { await loadBoard(true); renderApp(); }
+    catch (e) { if (e.status === 401) signOutExpired(); else $('#app').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+    // Refresh standings every minute so race-day results show up live.
+    setInterval(async () => {
+      if (!S.auth || location.hash === '#admin') return;
+      try { const wasLocked = S.board?.locked; await loadBoard(false); if (S.tab === 'standings' || wasLocked !== S.board.locked) renderApp(); } catch {}
+    }, 60000);
+  }
+  window.addEventListener('hashchange', () => location.reload());
+  boot();
+})();
+</script>
+</body>
+</html>

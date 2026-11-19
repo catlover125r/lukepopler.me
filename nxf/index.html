@@ -348,7 +348,7 @@
     if (!d.started) {
       const names = S.board.members.map((x) => esc(x.name)).join(', ');
       left = `<h2>The draft</h2><hr>
-        <p>Random-order snake draft: ${m.rosterSize} men, then ${m.rosterSize} women. ${m.pickSeconds} seconds per pick. Your top ${m.scorers} men and ${m.scorers} women score by place.</p>
+        <p>Random-order snake draft: ${m.rosterSize} men, then ${m.rosterSize} women. ${m.pickSeconds} seconds per pick.</p>
         <p>In the league: ${names}.</p>
         ${S.board.commissioner ? `<p><button id="start">Start the draft</button> <span class="muted">This shuffles the order. It can't be undone.</span></p>` : '<p class="muted">Luke starts the draft.</p>'}
         <p class="err" id="draftMsg">${esc(S.msg)}</p>`;

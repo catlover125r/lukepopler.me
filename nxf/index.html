@@ -234,13 +234,46 @@
 
   function renderNav() {
     if (!S.auth) { $('#nav').innerHTML = ''; return; }
-    const tabs = [['draft', 'Draft'], ['research', 'Research'], ['standings', 'Standings']];
-    $('#nav').innerHTML = tabs.map(([k, l]) => `<a href="#" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</a>`).join(' · ')
-      + ` · <a href="#" id="logout">Sign out (${esc(S.auth.username)})</a>`;
+    const tabs = [['draft', 'Draft'], ['research', 'Research'], ['standings', 'Standings'], ['settings', 'Settings']];
+    $('#nav').innerHTML = tabs.map(([k, l]) => `<a href="#" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</a>`).join(' · ');
     $('#nav').querySelectorAll('[data-tab]').forEach((a) => a.addEventListener('click', (e) => {
       e.preventDefault(); S.tab = a.dataset.tab; store.set('nxf.tab2', S.tab); renderApp();
     }));
-    $('#logout').addEventListener('click', (e) => { e.preventDefault(); store.del('nxf.auth'); S.auth = null; renderLogin(); });
+  }
+
+  // ---------- settings ----------
+  function renderSettings() {
+    $('#app').innerHTML = `<div class="narrow">
+      <h2>Change password</h2><hr>
+      <form id="pwForm">
+        <input type="text" name="username" autocomplete="username" value="${esc(S.auth.username)}" hidden>
+        <label for="pwCur">Current password</label>
+        <input type="password" id="pwCur" autocomplete="current-password" autocapitalize="none" spellcheck="false" required>
+        <label for="pwNew">New password</label>
+        <input type="password" id="pwNew" autocomplete="new-password" autocapitalize="none" spellcheck="false" minlength="6" required>
+        <label for="pwNew2">New password again</label>
+        <input type="password" id="pwNew2" autocomplete="new-password" autocapitalize="none" spellcheck="false" minlength="6" required>
+        <p class="err" id="pwMsg"></p>
+        <button type="submit">Change password</button>
+      </form>
+      <h2>Log out</h2><hr>
+      <p>Signed in as ${esc(S.auth.username)}.</p>
+      <button id="logout">Log out</button>
+    </div>`;
+    $('#pwForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = $('#pwMsg'); msg.className = 'err';
+      const cur = $('#pwCur').value.trim(), nw = $('#pwNew').value.trim();
+      if (nw !== $('#pwNew2').value.trim()) { msg.textContent = "The new passwords don't match."; return; }
+      if (nw.length < 6) { msg.textContent = 'Use at least 6 characters.'; return; }
+      const btn = e.target.querySelector('button'); btn.disabled = true;
+      try {
+        await api('password', { method: 'POST', body: { current: cur, next: nw } });
+        e.target.reset(); msg.className = ''; msg.textContent = 'Password changed.';
+      } catch (er) { if (er.status === 401) return signOutExpired(); msg.textContent = er.message; }
+      btn.disabled = false;
+    });
+    $('#logout').addEventListener('click', () => { store.del('nxf.auth'); S.auth = null; renderLogin(); });
   }
 
   // ---------- sign in ----------
@@ -282,6 +315,7 @@
     document.title = d.started && !d.done && d.onClock === S.auth.username ? 'Your pick · NXF' : 'NXF · Luke Popler';
     if (S.tab === 'standings') renderStandings();
     else if (S.tab === 'research') renderResearch();
+    else if (S.tab === 'settings') renderSettings();
     else renderDraft();
   }
 
@@ -604,7 +638,7 @@
         await loadBoard();
         const d = D();
         const sig = JSON.stringify([d.started, d.picks.length, S.board.locked, S.board.results.updated]);
-        if (sig !== lastSig) {
+        if (sig !== lastSig && S.tab !== 'settings') {
           lastSig = sig;
           const scroll = $('#pool')?.scrollTop || 0;
           renderApp();

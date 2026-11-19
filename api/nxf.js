@@ -255,6 +255,21 @@ module.exports = async (req, res) => {
       return res.json({ token, name: m.name, username });
     }
 
+    if (op === 'password' && req.method === 'POST') {
+      const me = await authed(req);
+      if (!me) return res.status(401).json({ error: 'Log in first.' });
+      const b = await readBody(req);
+      const next = String(b.next || '').trim();
+      if (next.length < 6) return res.status(400).json({ error: 'Use at least 6 characters.' });
+      if (next.length > 100) return res.status(400).json({ error: 'That password is too long.' });
+      const [json] = await redis([['HGET', USERS, me]]);
+      const m = json && JSON.parse(json);
+      if (!m || !same(hashPass(String(b.current || '').trim(), m.salt), m.pass)) return res.status(403).json({ error: 'Your current password is wrong.' });
+      const salt = crypto.randomBytes(12).toString('hex');
+      await redis([['HSET', USERS, me, JSON.stringify({ ...m, salt, pass: hashPass(next, salt), updated: Date.now() })]]);
+      return res.json({ ok: true });
+    }
+
     if (op === 'board') {
       const me = await authed(req);
       if (!me) return res.status(401).json({ error: 'Log in first.' });

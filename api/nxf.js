@@ -186,7 +186,7 @@ async function getResults() {
 function score(picks, m, res) {
   const has = Object.keys(res.men).length + Object.keys(res.women).length > 0;
   const places = picks.map((id) => ({ id, place: (BY_ID[id] && res[BY_ID[id].race][id]) || null }));
-  if (!has || !picks.length) return { places, total: null, sixth: null, bonus: 0, men: null, women: null };
+  if (!has || !picks.length) return { places, total: null, sixth: null, men: null, women: null };
   const side = (race) => {
     const vals = places.filter((p) => BY_ID[p.id].race === race).map((p) => p.place || MEET.dnf);
     while (vals.length < MEET.rosterSize) vals.push(MEET.dnf);
@@ -195,10 +195,8 @@ function score(picks, m, res) {
   };
   const men = side('men');
   const women = side('women');
-  let bonus = 0;
-  if (res.menTeam && m.menTeam === res.menTeam) bonus += MEET.teamBonus;
-  if (res.womenTeam && m.womenTeam === res.womenTeam) bonus += MEET.teamBonus;
-  return { places, total: men.pts + women.pts - bonus, sixth: men.sixth + women.sixth, bonus, men: men.pts, women: women.pts };
+  // Team champion picks are a separate contest and don't change this score.
+  return { places, total: men.pts + women.pts, sixth: men.sixth + women.sixth, men: men.pts, women: women.pts };
 }
 
 async function board(me) {
@@ -223,7 +221,6 @@ async function board(me) {
       womenTeam: showChamps ? m.womenTeam || '' : null,
       total: sc.total,
       sixth: sc.sixth,
-      bonus: sc.bonus,
       menPts: sc.men,
       womenPts: sc.women,
     };

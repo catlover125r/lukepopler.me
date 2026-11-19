@@ -17,7 +17,6 @@ const MEET = {
   scorers: 5, // top 5 per race count, like a real meet
   pickSeconds: 60, // pick clock; starts after the first pick
   dnf: 260,
-  teamBonus: 10,
 };
 
 const MEN_TEAMS = ['New Mexico', 'Oklahoma State', 'Alabama', 'Wake Forest', 'Oregon', 'Syracuse', 'Villanova', 'Toledo', 'Tulane', 'Colorado', 'Arkansas', 'Florida', 'Iowa State', 'Notre Dame', 'Georgetown', 'Harvard', 'Eastern Kentucky', 'Washington', 'BYU', 'Stanford', 'Michigan State', 'Wisconsin', 'Northern Arizona', 'Butler', 'Tennessee', 'Portland', 'Arizona', 'Virginia Tech', 'Wichita State', 'Minnesota', 'Michigan', 'Princeton'];

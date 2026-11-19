@@ -362,7 +362,7 @@
         ${races.map((r) => `<h2>${raceName(r)} draft</h2><hr>${boardHTML(r)}`).join('')}`;
     }
     if (!d.started || d.done) left += `<h2>Team champions</h2><hr>
-      <p>Pick the winning team in each race. Each correct pick takes ${m.teamBonus} points off your score. Nobody else sees these until the races start.</p>
+      <p>Pick the winning team in each race.</p>
       <div class="two">
         ${['menTeam', 'womenTeam'].map((k) => `<div><label for="${k}">${k === 'menTeam' ? 'Men' : 'Women'}</label><select id="${k}" data-champ="${k}" ${locked ? 'disabled' : ''}><option value="">No pick</option>${(k === 'menTeam' ? S.field.menTeams : S.field.womenTeams).map((t) => `<option ${S.champs[k] === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`).join('')}
       </div>
@@ -445,11 +445,11 @@
           const r = S.byId[x.id];
           return `<li><b>${x.place ? ord(x.place) : hasRes ? 'DNF' : ''}</b>${esc(r.name)}, ${esc(r.school)}</li>`;
         }).join('') || '<li>No picks yet.</li>'}</ul>
-        ${p.menTeam != null ? `<p class="muted">Team champions: ${esc(p.menTeam || 'none')} men, ${esc(p.womenTeam || 'none')} women.${p.bonus ? ` Bonus −${p.bonus}.` : ''}</p>` : ''}</td></tr>`;
+        ${p.menTeam != null ? `<p class="muted">Team champions: ${esc(p.menTeam || 'none')} men, ${esc(p.womenTeam || 'none')} women.</p>` : ''}</td></tr>`;
       }
       return `<tr class="team ${p.you ? 'me' : ''}" data-open="${esc(p.username)}">
         <td class="rank">${p.total != null ? rank : ''}</td>
-        <td>${esc(p.name)}${p.you ? ' (you)' : ''}<br><span class="school">${p.total != null ? `Men ${p.menPts}, women ${p.womenPts}${p.bonus ? `, bonus −${p.bonus}` : ''}` : `${p.picks.length} of ${m.rosterSize * 2} drafted`}</span></td>
+        <td>${esc(p.name)}${p.you ? ' (you)' : ''}<br><span class="school">${p.total != null ? `Men ${p.menPts}, women ${p.womenPts}` : `${p.picks.length} of ${m.rosterSize * 2} drafted`}</span></td>
         <td class="r">${p.total != null ? p.total : '–'}</td></tr>${detail}`;
     }).join('');
     $('#app').innerHTML = `<div class="narrow">${flipClockHTML()}<h2>Standings</h2><hr><p>${note}</p>

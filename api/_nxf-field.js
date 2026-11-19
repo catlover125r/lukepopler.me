@@ -11,9 +11,9 @@ const MEET = {
   date: '2026-11-21',
   place: 'LaVern Gibson Course, Terre Haute, Ind.',
   lock: process.env.NXF_LOCK || '2026-11-21T15:00:00Z', // 10:00 a.m. ET
-  rosterSize: 7,
-  minEach: 3,
-  scorers: 5,
+  rosterSize: 7, // runners drafted per race (7 men, then 7 women)
+  scorers: 5, // top 5 per race count, like a real meet
+  pickSeconds: 60, // pick clock; starts after the first pick
   dnf: 260,
   teamBonus: 10,
 };

@@ -1,5 +1,7 @@
 // NXF: NCAA cross country fantasy for /nxf. One private league, run as a
-// snake draft. Accounts are made by the admin ahead of time. Storage is the
+// snake draft: 7 rounds of men, then 7 rounds of women, continuing the same
+// snake. Each pick has a 60-second clock that starts after the first pick;
+// when it runs out, the best-ranked runner left is drafted automatically. Accounts are made by the admin ahead of time. Storage is the
 // shared Upstash Redis store; every key starts with "nxf:".
 //
 //   GET  ?op=field                             meet settings, runners, team lists
@@ -77,17 +79,47 @@ async function getDraft() {
   return raw ? JSON.parse(raw) : { order: [], picks: [], started: 0 };
 }
 
-// Snake order: 1..n, then n..1, and so on.
+const ROUNDS = MEET.rosterSize;
+const CLOCK = MEET.pickSeconds * 1000;
+const totalPicks = (draft) => draft.order.length * ROUNDS * 2;
+
+// One snake across both drafts: rounds 1-7 are men, 8-14 are women.
 function slot(draft, i) {
   const n = draft.order.length;
   const round = Math.floor(i / n);
   const pos = i % n;
-  return { round: round + 1, pickInRound: pos + 1, user: round % 2 === 0 ? draft.order[pos] : draft.order[n - 1 - pos] };
+  return {
+    race: round < ROUNDS ? 'men' : 'women',
+    round: (round % ROUNDS) + 1,
+    pickInRound: pos + 1,
+    user: round % 2 === 0 ? draft.order[pos] : draft.order[n - 1 - pos],
+  };
+}
+
+// Best runner left in this race, in field order (ranked first, then XC PR).
+function bestAvailable(draft, race) {
+  const gone = new Set(draft.picks.map((p) => p.runner));
+  return RUNNERS.find((r) => r.race === race && !gone.has(r.id));
+}
+
+// Apply any auto-picks whose clocks have run out. Returns true if it changed.
+function advance(draft, now = Date.now()) {
+  let changed = false;
+  while (draft.started && draft.picks.length > 0 && draft.picks.length < totalPicks(draft)) {
+    const deadline = draft.picks[draft.picks.length - 1].at + CLOCK;
+    if (now < deadline) break;
+    const s = slot(draft, draft.picks.length);
+    const r = bestAvailable(draft, s.race);
+    if (!r) break;
+    draft.picks.push({ user: s.user, runner: r.id, at: deadline, auto: true });
+    changed = true;
+  }
+  return changed;
 }
 
 function draftView(draft) {
-  const total = draft.order.length * MEET.rosterSize;
-  const done = draft.started && draft.picks.length >= total;
+  const total = totalPicks(draft);
+  const done = !!draft.started && draft.picks.length >= total;
   const now = draft.started && !done ? slot(draft, draft.picks.length) : null;
   const upcoming = [];
   if (draft.started) for (let i = draft.picks.length; i < Math.min(total, draft.picks.length + draft.order.length * 2); i++) upcoming.push(slot(draft, i).user);
@@ -96,21 +128,36 @@ function draftView(draft) {
     order: draft.order,
     picks: draft.picks.map((p, i) => ({ ...p, n: i + 1, ...slot(draft, i) })),
     total,
-    done: !!done,
+    perRace: draft.order.length * ROUNDS,
+    done,
     onClock: now ? now.user : null,
+    race: now ? now.race : null,
     round: now ? now.round : null,
     pickInRound: now ? now.pickInRound : null,
+    deadline: now && draft.picks.length ? draft.picks[draft.picks.length - 1].at + CLOCK : null,
+    serverNow: Date.now(),
     upcoming,
   };
 }
 
-// Can this user still reach the minimum of each race after taking this runner?
-function legalPick(mine, runner) {
-  const after = [...mine, runner];
-  const men = after.filter((r) => r.race === 'men').length;
-  const women = after.length - men;
-  const left = MEET.rosterSize - after.length;
-  return Math.max(0, MEET.minEach - men) + Math.max(0, MEET.minEach - women) <= left;
+async function withLock(owner, fn) {
+  const [got] = await redis([['SET', LOCK, owner, 'NX', 'EX', 10]]);
+  if (!got) return { busy: true };
+  try { return await fn(); } finally { await redis([['DEL', LOCK]]); }
+}
+
+// Load the draft and settle any expired clocks before anyone looks at it.
+async function settledDraft() {
+  let draft = await getDraft();
+  if (advance(JSON.parse(JSON.stringify(draft)))) {
+    const out = await withLock('clock', async () => {
+      const d = await getDraft();
+      if (advance(d)) await redis([['SET', DRAFT, JSON.stringify(d)]]);
+      return d;
+    });
+    draft = out.busy ? await getDraft() : out;
+  }
+  return draft;
 }
 
 // ---------- scoring ----------
@@ -139,19 +186,24 @@ async function getResults() {
 function score(picks, m, res) {
   const has = Object.keys(res.men).length + Object.keys(res.women).length > 0;
   const places = picks.map((id) => ({ id, place: (BY_ID[id] && res[BY_ID[id].race][id]) || null }));
-  if (!has || !picks.length) return { places, total: null, sixth: null, bonus: 0 };
-  const vals = places.map((p) => p.place || MEET.dnf);
-  while (vals.length < MEET.rosterSize) vals.push(MEET.dnf);
-  vals.sort((a, b) => a - b);
+  if (!has || !picks.length) return { places, total: null, sixth: null, bonus: 0, men: null, women: null };
+  const side = (race) => {
+    const vals = places.filter((p) => BY_ID[p.id].race === race).map((p) => p.place || MEET.dnf);
+    while (vals.length < MEET.rosterSize) vals.push(MEET.dnf);
+    vals.sort((a, b) => a - b);
+    return { pts: vals.slice(0, MEET.scorers).reduce((s, v) => s + v, 0), sixth: vals[MEET.scorers] };
+  };
+  const men = side('men');
+  const women = side('women');
   let bonus = 0;
   if (res.menTeam && m.menTeam === res.menTeam) bonus += MEET.teamBonus;
   if (res.womenTeam && m.womenTeam === res.womenTeam) bonus += MEET.teamBonus;
-  return { places, total: vals.slice(0, MEET.scorers).reduce((s, v) => s + v, 0) - bonus, sixth: vals[MEET.scorers], bonus };
+  return { places, total: men.pts + women.pts - bonus, sixth: men.sixth + women.sixth, bonus, men: men.pts, women: women.pts };
 }
 
 async function board(me) {
   const [raw] = await redis([['HGETALL', USERS]]);
-  const [draft, res] = await Promise.all([getDraft(), getResults()]);
+  const [draft, res] = await Promise.all([settledDraft(), getResults()]);
   const users = hashToObject(raw);
   const picksBy = {};
   for (const p of draft.picks) (picksBy[p.user] = picksBy[p.user] || []).push(p.runner);
@@ -172,6 +224,8 @@ async function board(me) {
       total: sc.total,
       sixth: sc.sixth,
       bonus: sc.bonus,
+      menPts: sc.men,
+      womenPts: sc.women,
     };
   });
   members.sort((a, b) => {
@@ -231,25 +285,27 @@ module.exports = async (req, res) => {
       const b = await readBody(req);
       const runner = BY_ID[String(b.runner || '')];
       if (!runner) return res.status(400).json({ error: 'Unknown runner.' });
-      const [got] = await redis([['SET', LOCK, me, 'NX', 'EX', 10]]);
-      if (!got) return res.status(409).json({ error: 'Someone else is picking. Try again in a second.' });
-      try {
+      const out = await withLock(me, async () => {
         const draft = await getDraft();
-        if (!draft.started) return res.status(400).json({ error: "The draft hasn't started." });
-        const total = draft.order.length * MEET.rosterSize;
-        if (draft.picks.length >= total) return res.status(400).json({ error: 'The draft is over.' });
-        if (slot(draft, draft.picks.length).user !== me) return res.status(403).json({ error: "It's not your pick." });
-        if (draft.picks.some((p) => p.runner === runner.id)) return res.status(409).json({ error: `${runner.name} is already taken.` });
-        const mine = draft.picks.filter((p) => p.user === me).map((p) => BY_ID[p.runner]);
-        if (!legalPick(mine, runner)) {
-          return res.status(400).json({ error: `You need at least ${MEET.minEach} men and ${MEET.minEach} women, so this pick has to be a ${runner.race === 'men' ? 'woman' : 'man'}.` });
+        const before = draft.picks.length;
+        advance(draft);
+        const timedOut = draft.picks.slice(before).find((p) => p.user === me);
+        if (!draft.started) return [400, "The draft hasn't started."];
+        if (draft.picks.length >= totalPicks(draft)) return [400, 'The draft is over.'];
+        const s = slot(draft, draft.picks.length);
+        if (s.user !== me) {
+          await redis([['SET', DRAFT, JSON.stringify(draft)]]);
+          return [403, timedOut ? `Your clock ran out, so ${BY_ID[timedOut.runner].name} was drafted for you.` : "It's not your pick."];
         }
+        if (runner.race !== s.race) return [400, `This is the ${s.race === 'men' ? "men's" : "women's"} draft.`];
+        if (draft.picks.some((p) => p.runner === runner.id)) return [409, `${runner.name} is already taken.`];
         draft.picks.push({ user: me, runner: runner.id, at: Date.now() });
         await redis([['SET', DRAFT, JSON.stringify(draft)]]);
-        return res.json({ ok: true });
-      } finally {
-        await redis([['DEL', LOCK]]);
-      }
+        return [200];
+      });
+      if (out.busy) return res.status(409).json({ error: 'Someone else is picking. Try again in a second.' });
+      if (out[0] !== 200) return res.status(out[0]).json({ error: out[1] });
+      return res.json({ ok: true });
     }
 
     if (op === 'champs' && req.method === 'POST') {

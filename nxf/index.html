@@ -194,6 +194,7 @@
 
   async function loadBoard() {
     S.board = await api('board');
+    S.skew = S.board.draft.serverNow - Date.now();
     if (!S.champsDirty) { const m = me(); S.champs = { menTeam: m?.menTeam || '', womenTeam: m?.womenTeam || '' }; }
   }
 
@@ -207,79 +208,80 @@
   }
 
   // ---------- draft ----------
+  const raceName = (race) => (race === 'men' ? "Men's" : "Women's");
+  const clockMs = () => {
+    const d = D();
+    if (!d.deadline) return null;
+    return Math.max(0, d.deadline - (Date.now() + S.skew));
+  };
+  const fmtClock = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
   function statusBox() {
     const d = D();
     if (!d.started) return '';
     if (d.done) return `<div class="clock"><p class="big">The draft is done.</p><p>${isLocked() ? 'Check Standings for scores.' : 'Pick your team champions below, then wait for Saturday.'}</p></div>`;
     const mine = d.onClock === S.auth.username;
     const next = d.upcoming.slice(1, 6).map(first).join(', ');
+    const ms = clockMs();
+    const clock = ms == null ? 'No clock on the first pick.' : `<span id="countdown">${fmtClock(ms)}</span> left.`;
     return `<div class="clock ${mine ? 'you' : ''}">
-      <p class="big">${mine ? "You're on the clock." : `${esc(nameOf(d.onClock))} is on the clock.`}</p>
-      <p>Round ${d.round} of ${meet().rosterSize}, pick ${d.picks.length + 1} of ${d.total}.${next ? ` Up next: ${esc(next)}.` : ''}</p>
+      <p class="big">${mine ? "You're on the clock." : `${esc(nameOf(d.onClock))} is on the clock.`} ${clock}</p>
+      <p>${raceName(d.race)} draft, round ${d.round} of ${meet().rosterSize}. Pick ${d.picks.length + 1} of ${d.total}.${next ? ` Up next: ${esc(next)}.` : ''}</p>
     </div>`;
   }
 
-  function myNeeds() {
-    const mine = (me()?.picks || []).map((id) => S.byId[id]);
-    const men = mine.filter((r) => r.race === 'men').length;
-    const women = mine.length - men;
-    const left = meet().rosterSize - mine.length;
-    return { men, women, left, needMen: Math.max(0, meet().minEach - men), needWomen: Math.max(0, meet().minEach - women) };
-  }
-
-  function legal(r) {
-    const n = myNeeds();
-    if (n.left <= 0) return false;
-    const men = n.men + (r.race === 'men' ? 1 : 0);
-    const women = n.women + (r.race === 'women' ? 1 : 0);
-    return Math.max(0, meet().minEach - men) + Math.max(0, meet().minEach - women) <= n.left - 1;
-  }
-
-  function boardHTML() {
-    const d = D(); const n = d.order.length;
+  // One board per race. Rounds keep counting across both drafts for the arrows.
+  function boardHTML(race) {
+    const d = D(); const n = d.order.length; const R = meet().rosterSize;
     if (!n) return '';
     const cells = {};
-    d.picks.forEach((p) => { cells[`${p.round}:${p.user}`] = p; });
+    d.picks.filter((p) => p.race === race).forEach((p) => { cells[`${p.round}:${p.user}`] = p; });
     let rows = '';
-    for (let rd = 1; rd <= meet().rosterSize; rd++) {
+    for (let rd = 1; rd <= R; rd++) {
+      const overall = race === 'men' ? rd : rd + R;
       const tds = d.order.map((u) => {
         const p = cells[`${rd}:${u}`];
-        const now = !d.done && d.round === rd && d.onClock === u;
+        const now = !d.done && d.race === race && d.round === rd && d.onClock === u;
         const cls = [now ? 'now' : '', u === S.auth.username ? 'mine' : ''].join(' ');
-        if (p) { const r = S.byId[p.runner]; return `<td class="${cls}">${esc(r.name)}<br><span class="school">${esc(r.school)}</span></td>`; }
+        if (p) { const r = S.byId[p.runner]; return `<td class="${cls}">${esc(r.name)}<br><span class="school">${esc(r.school)}${p.auto ? ', auto' : ''}</span></td>`; }
         return `<td class="${cls}">${now ? '<i>picking</i>' : ''}</td>`;
       }).join('');
-      rows += `<tr><td class="rd">${rd}<span class="dir">${rd % 2 ? '→' : '←'}</span></td>${tds}</tr>`;
+      rows += `<tr><td class="rd">${rd}<span class="dir">${overall % 2 ? '→' : '←'}</span></td>${tds}</tr>`;
     }
     return `<div class="board-wrap"><table class="board"><thead><tr><th style="width:2.4em"></th>${d.order.map((u, i) => `<th class="${u === S.auth.username ? 'me' : ''}">${i + 1}. ${esc(first(u))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+
+  function teamTable(list) {
+    if (!list.length) return '<p class="muted">None yet.</p>';
+    return `<table><tbody>${list.map((r) => `<tr><td>${esc(r.name)}<br><span class="school">${logoImg(r)}${esc(r.school)}</span></td><td class="pr r">${xcpr(r)}</td></tr>`).join('')}</tbody></table>`;
   }
 
   function renderDraft() {
     const d = D(); const m = meet(); const locked = isLocked();
     const mine = (me()?.picks || []).map((id) => S.byId[id]);
-    const nd = myNeeds();
+    const myMen = mine.filter((r) => r.race === 'men');
+    const myWomen = mine.filter((r) => r.race === 'women');
 
     let left;
     if (!d.started) {
       const names = S.board.members.map((x) => esc(x.name)).join(', ');
       left = `<h2>The draft</h2><hr>
-        <p>The draft hasn't started yet. When it does, the order is shuffled at random. Round 1 goes from the top of the order to the bottom, round 2 snakes back up, and so on for ${m.rosterSize} rounds.</p>
-        <p>Scoring works like a real meet: each runner earns their overall place in their race, your best ${m.scorers} places add up, and low score wins. A correct team champion pick takes ${m.teamBonus} off. Use the Research tab to plan your picks.</p>
+        <p>The draft hasn't started yet. When it does, the order is shuffled at random. The men's draft goes first, ${m.rosterSize} rounds, then the women's draft, ${m.rosterSize} rounds. It's one snake the whole way: round 1 goes from the top of the order to the bottom, round 2 comes back up, and the women's draft picks up where the men's left off.</p>
+        <p>Every pick has a ${m.pickSeconds}-second clock, starting after the first pick. If time runs out, the best-ranked runner left is drafted for you.</p>
+        <p>Scoring works like a real meet. Each runner earns their overall place in their race. Your top ${m.scorers} men and top ${m.scorers} women add up, and low score wins. A correct team champion pick takes ${m.teamBonus} off. Use the Research tab to plan your picks.</p>
         <p>In the league: ${names}.</p>
         ${S.board.commissioner ? `<p><button id="start">Start the draft</button> <span class="muted">This shuffles the order. It can't be undone.</span></p>` : '<p class="muted">Luke starts the draft.</p>'}
         <p class="err" id="draftMsg">${esc(S.msg)}</p>`;
     } else {
-      const needLine = nd.left === 0 ? 'Your team is full.'
-        : [`${nd.left} pick${nd.left === 1 ? '' : 's'} left`, nd.needMen ? `need ${nd.needMen} more ${nd.needMen === 1 ? 'man' : 'men'}` : '', nd.needWomen ? `need ${nd.needWomen} more ${nd.needWomen === 1 ? 'woman' : 'women'}` : ''].filter(Boolean).join(', ') + '.';
+      // While a draft is live, show only that race. Everything comes back when it's done.
+      const races = d.done ? ['men', 'women'] : [d.race];
+      const mineBy = { men: myMen, women: myWomen };
       left = `${statusBox()}
         <p class="err" id="draftMsg">${esc(S.msg)}</p>
-        <h2>Your team</h2><hr>
-        ${mine.length ? `<table><tbody>${mine.map((r) => `<tr><td>${esc(r.name)}<br><span class="school">${esc(r.school)}</span></td><td class="r school">${r.race === 'men' ? "Men's 10K" : "Women's 6K"}</td><td class="pr r">${xcpr(r)}</td></tr>`).join('')}</tbody></table>` : ''}
-        <p style="margin-top:8px">${nd.men} men, ${nd.women} women. ${needLine}</p>
-        <h2>Draft board</h2><hr>
-        ${boardHTML()}`;
+        ${races.map((r) => `<h2>Your ${r} (${mineBy[r].length} of ${m.rosterSize})</h2><hr>${teamTable(mineBy[r])}`).join('')}
+        ${races.map((r) => `<h2>${raceName(r)} draft</h2><hr>${boardHTML(r)}`).join('')}`;
     }
-    left += `<h2>Team champions</h2><hr>
+    if (!d.started || d.done) left += `<h2>Team champions</h2><hr>
       <p>Pick the winning team in each race. Each correct pick takes ${m.teamBonus} points off your score. Nobody else sees these until the races start.</p>
       <div class="two">
         ${['menTeam', 'womenTeam'].map((k) => `<div><label for="${k}">${k === 'menTeam' ? 'Men' : 'Women'}</label><select id="${k}" data-champ="${k}" ${locked ? 'disabled' : ''}><option value="">No pick</option>${(k === 'menTeam' ? S.field.menTeams : S.field.womenTeams).map((t) => `<option ${S.champs[k] === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`).join('')}
@@ -290,9 +292,8 @@
     $('#app').innerHTML = `<div class="${showField ? 'split' : 'narrow'}">
       <section>${left}</section>
       ${showField ? `<section>
-        <h2>Available runners</h2><hr>
+        <h2>Available ${d.race === 'men' ? 'men' : 'women'}</h2><hr>
         <div class="filters">
-          <span class="nav">${[['all', 'All'], ['men', 'Men'], ['women', 'Women']].map(([k, l]) => `<a href="#" data-f="${k}" class="${S.filter === k ? 'on' : ''}">${l}</a>`).join(' · ')}</span>
           <input type="search" id="q" placeholder="Search name or school" value="${esc(S.q)}">
         </div>
         <div class="field-scroll" id="pool"></div>
@@ -314,7 +315,6 @@
       catch (e) { sc.disabled = false; S.msg = e.message; renderDraft(); }
     });
     if (showField) {
-      $('#app').querySelectorAll('[data-f]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); S.filter = a.dataset.f; renderDraft(); }));
       $('#q').addEventListener('input', (e) => { S.q = e.target.value; renderPool(); });
       renderPool();
     }
@@ -325,23 +325,18 @@
     const onClock = d.onClock === S.auth.username && !isLocked();
     const gone = taken();
     const q = S.q.trim().toLowerCase();
-    const list = S.field.runners.filter((r) => !gone.has(r.id) && (S.filter === 'all' || r.race === S.filter) && (!q || (r.name + ' ' + r.school).toLowerCase().includes(q)));
-    const rows = list.map((r) => {
-      const ok = onClock && legal(r) && !S.busy;
-      return `<tr>
+    const list = S.field.runners.filter((r) => !gone.has(r.id) && r.race === d.race && (!q || (r.name + ' ' + r.school).toLowerCase().includes(q)));
+    const rows = list.map((r) => `<tr>
         <td class="rank">${r.rank || ''}</td>
         <td>${esc(r.name)}<br><span class="school">${logoImg(r)}${esc(r.school)}${r.ind ? ', individual qualifier' : ''}</span></td>
-        <td class="hide-sm school">${r.race === 'men' ? 'Men' : 'Women'}</td>
         <td class="pr r">${xcpr(r)}</td>
-        <td class="act">${onClock ? `<button class="small" data-pick="${r.id}" ${ok ? '' : 'disabled'}>Draft</button>` : ''}</td></tr>`;
-    }).join('');
-    $('#pool').innerHTML = rows ? `<table><thead><tr><th>Rank</th><th>Runner</th><th class="hide-sm">Race</th><th class="r">XC PR</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="muted">No runners match.</p>';
+        <td class="act">${onClock ? `<button class="small" data-pick="${r.id}" ${S.busy ? 'disabled' : ''}>Draft</button>` : ''}</td></tr>`).join('');
+    $('#pool').innerHTML = rows ? `<table><thead><tr><th>Rank</th><th>Runner</th><th class="r">${d.race === 'men' ? '10K' : '6K'} XC PR</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="muted">No runners match.</p>';
     $('#pool').querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => pick(b.dataset.pick)));
   }
 
   async function pick(id) {
     const r = S.byId[id];
-    if (!confirm(`Draft ${r.name} (${r.school})?`)) return;
     S.busy = true; renderPool();
     try { await api('pick', { method: 'POST', body: { runner: id } }); S.msg = ''; S.q = ''; }
     catch (e) { if (e.status === 401) return signOutExpired(); S.msg = e.message; }
@@ -364,7 +359,8 @@
       if (p.total != null) rank = i + 1;
       let detail = '';
       if (S.open === p.username) {
-        const list = hasRes ? p.places.slice().sort((a, b) => (a.place || 999) - (b.place || 999)) : p.places;
+        const byRace = (race) => { const l = p.places.filter((x) => S.byId[x.id].race === race); return hasRes ? l.sort((a, b) => (a.place || 999) - (b.place || 999)) : l; };
+        const list = [...byRace('men'), ...byRace('women')];
         detail = `<tr class="detail"><td></td><td colspan="2"><ul class="picks">${list.map((x) => {
           const r = S.byId[x.id];
           return `<li><b>${x.place ? ord(x.place) : hasRes ? 'DNF' : ''}</b>${esc(r.name)}, ${esc(r.school)}</li>`;
@@ -373,7 +369,7 @@
       }
       return `<tr class="team ${p.you ? 'me' : ''}" data-open="${esc(p.username)}">
         <td class="rank">${p.total != null ? rank : ''}</td>
-        <td>${esc(p.name)}${p.you ? ' (you)' : ''}<br><span class="school">${p.picks.length} of ${m.rosterSize} drafted</span></td>
+        <td>${esc(p.name)}${p.you ? ' (you)' : ''}<br><span class="school">${p.total != null ? `Men ${p.menPts}, women ${p.womenPts}${p.bonus ? `, bonus −${p.bonus}` : ''}` : `${p.picks.length} of ${m.rosterSize * 2} drafted`}</span></td>
         <td class="r">${p.total != null ? p.total : '–'}</td></tr>${detail}`;
     }).join('');
     $('#app').innerHTML = `<div class="narrow"><h2>Standings</h2><hr><p>${note}</p>
@@ -460,6 +456,7 @@
   // Refresh fast while the draft is live, slower otherwise. Skip a redraw if
   // nothing changed so the runner list doesn't jump while someone scrolls.
   let lastSig = '';
+  S.skew = 0;
   async function tick() {
     if (S.auth && location.hash !== '#admin' && !S.busy) {
       try {
@@ -475,7 +472,7 @@
       } catch (e) { if (e.status === 401) signOutExpired(); }
     }
     const live = S.board && S.board.draft.started && !S.board.draft.done;
-    setTimeout(tick, live ? 5000 : 60000);
+    setTimeout(tick, live ? 2000 : 60000);
   }
 
   async function boot() {
@@ -492,6 +489,14 @@
       renderApp();
     } catch (e) { if (e.status === 401) return signOutExpired(); $('#app').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
   }
+  // Tick the pick clock every second without redrawing the page. The 2-second
+  // board refresh picks up the auto-pick when it hits zero.
+  setInterval(() => {
+    const el = $('#countdown');
+    if (!el || !S.board) return;
+    const ms = clockMs();
+    el.textContent = fmtClock(ms);
+  }, 1000);
   window.addEventListener('hashchange', () => location.reload());
   boot();
 })();

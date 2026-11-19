@@ -109,8 +109,8 @@
   <div class="layout">
     <div class="narrow">
       <h1>NXF</h1>
-      <p class="sub">National Cross Fantasy</p>
-      <p id="intro">A snake draft for the 2026 NCAA Division I Cross Country Championships, Saturday, November 21, in Terre Haute. <span id="lockline"></span></p>
+      <p class="sub">NCAA Cross Fantasy</p>
+      <p id="intro"><span id="lockline"></span></p>
       <p class="nav" id="nav"></p>
     </div>
     <div id="app"><p class="muted">Loading…</p></div>
@@ -156,18 +156,24 @@
   // XC PR at the race distance: 10K for men, 6K for women.
   const xcpr = (r) => esc((r.race === 'men' ? r.pr10kxc : r.pr6kxc) || '–');
 
+  // Countdown to the first race, then to the men's race.
   function renderLock() {
-    const lock = new Date(meet().lock);
-    const left = lock - Date.now();
-    const when = lock.toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
-    if (left <= 0) { $('#lockline').textContent = 'The races have started.'; return; }
-    const d = Math.floor(left / 864e5), h = Math.floor(left / 36e5) % 24, m = Math.floor(left / 6e4) % 60;
-    $('#lockline').textContent = `The draft has to finish before ${when}, ${d ? d + 'd ' : ''}${h}h ${m}m from now.`;
+    const m = meet();
+    const at = (iso) => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+    const left = (iso) => {
+      const ms = Date.parse(iso) - Date.now();
+      const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, mi = Math.floor(ms / 6e4) % 60, se = Math.floor(ms / 1e3) % 60;
+      return `${d ? d + 'd ' : ''}${h}h ${String(mi).padStart(2, '0')}m ${String(se).padStart(2, '0')}s`;
+    };
+    let text;
+    if (Date.now() < Date.parse(m.womenStart)) text = `Women's 6K starts in ${left(m.womenStart)}. Men's 10K follows at ${at(m.menStart)}.`;
+    else if (Date.now() < Date.parse(m.menStart)) text = `The women's 6K is underway. Men's 10K starts in ${left(m.menStart)}.`;
+    else text = 'Both races have started.';
+    $('#lockline').textContent = text;
   }
 
+
   function renderNav() {
-    // The intro line is hidden on the Draft tab.
-    $('#intro').hidden = !!S.auth && S.tab === 'draft';
     if (!S.auth) { $('#nav').innerHTML = ''; return; }
     const tabs = [['draft', 'Draft'], ['standings', 'Standings'], ['research', 'Research']];
     $('#nav').innerHTML = tabs.map(([k, l]) => `<a href="#" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</a>`).join(' · ')
@@ -283,9 +289,7 @@
     if (!d.started) {
       const names = S.board.members.map((x) => esc(x.name)).join(', ');
       left = `<h2>The draft</h2><hr>
-        <p>The draft hasn't started yet. When it does, the order is shuffled at random. The men's draft goes first, ${m.rosterSize} rounds, then the women's draft, ${m.rosterSize} rounds. It's one snake the whole way: round 1 goes from the top of the order to the bottom, round 2 comes back up, and the women's draft picks up where the men's left off.</p>
-        <p>Every pick has a ${m.pickSeconds}-second clock, starting after the first pick. If time runs out, the best-ranked runner left is drafted for you.</p>
-        <p>Scoring works like a real meet. Each runner earns their overall place in their race. Your top ${m.scorers} men and top ${m.scorers} women add up, and low score wins. A correct team champion pick takes ${m.teamBonus} off. Use the Research tab to plan your picks.</p>
+        <p>Random-order snake draft: ${m.rosterSize} men, then ${m.rosterSize} women. ${m.pickSeconds} seconds per pick, or the top-ranked runner left is picked for you. Your top ${m.scorers} men and ${m.scorers} women score by place, and low score wins.</p>
         <p>In the league: ${names}.</p>
         ${S.board.commissioner ? `<p><button id="start">Start the draft</button> <span class="muted">This shuffles the order. It can't be undone.</span></p>` : '<p class="muted">Luke starts the draft.</p>'}
         <p class="err" id="draftMsg">${esc(S.msg)}</p>`;
@@ -416,7 +420,7 @@
     }).join('');
     $('#app').innerHTML = `<div class="narrow" style="max-width:820px">
       <h2>Research</h2><hr>
-      <p>Every runner in the field. Rank is FloTrack's final individual ranking before NCAAs, published November 17. Unranked runners are listed by their XC PR. XC PR is each runner's best cross country time at the distance they race Saturday: 10K for men, 6K for women. PRs come from TFRRS, and each name links to the runner's TFRRS page.</p>
+      <p>Rank is FloTrack's final individual ranking before NCAAs. Unranked runners are listed by their XC PR. PRs come from TFRRS.</p>
       <div class="filters">
         <span class="nav">${[['men', "Men's 10K"], ['women', "Women's 6K"]].map(([k, l]) => `<a href="#" data-rf="${k}" class="${race === k ? 'on' : ''}">${l}</a>`).join(' · ')}</span>
         <input type="search" id="rq" placeholder="Search name or school" value="${esc(S.rq || '')}">
@@ -496,7 +500,7 @@
     try { S.field = await api('field'); }
     catch (e) { $('#app').innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
     S.byId = Object.fromEntries(S.field.runners.map((r) => [r.id, r]));
-    renderLock(); setInterval(renderLock, 30000);
+    renderLock(); setInterval(renderLock, 1000);
     if (location.hash === '#admin') return renderAdmin();
     setTimeout(tick, 5000);
     if (!S.auth) return renderLogin();

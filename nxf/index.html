@@ -501,9 +501,9 @@
       return `<h2>${title}</h2><hr><table><thead><tr><th></th><th>Team</th><th class="r">Score</th></tr></thead><tbody>${rows}</tbody></table>`;
     };
     const drafted = (p) => `${p.picks.length} of ${m.rosterSize * 2} drafted`;
-    let html = table('all', 'Standings', ['men', 'women'], B.members, (p) => p.total,
-      (p) => (p.total != null ? `Men ${p.menPts}, women ${p.womenPts}` : drafted(p)));
-    if (hasRes) {
+    let html = '';
+    if (!hasRes) html = `<h2>Standings</h2><hr><table><thead><tr><th></th><th>Team</th><th class="r">Score</th></tr></thead><tbody>${B.members.map((p) => `<tr><td></td><td>${esc(p.name)}${p.you ? ' (you)' : ''}<br><span class="school">${drafted(p)}</span></td><td class="r">–</td></tr>`).join('')}</tbody></table>`;
+    else {
       for (const [race, title] of [['men', "Men's standings"], ['women', "Women's standings"]]) {
         const list = B.members.map((p) => ({ ...p, rs: raceScore(p, race) }))
           .sort((a, b) => a.rs.pts - b.rs.pts || a.rs.sixth - b.rs.sixth);

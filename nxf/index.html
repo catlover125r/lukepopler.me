@@ -163,7 +163,7 @@
 
   const S = {
     field: null, byId: {}, auth: store.get('nxf.auth'), board: null,
-    tab: store.get('nxf.tab2') || 'draft',
+    tab: 'standings',
     filter: 'all', q: '', open: null, msg: '', busy: false,
     champs: null, champsDirty: false,
   };
@@ -202,7 +202,7 @@
   const flipDigit = () => '<span class="flip"><span class="half top"><b></b></span><span class="half bottom"><b></b></span><span class="half ftop"><b></b></span><span class="half fbottom"><b></b></span></span>';
   function flipClockHTML() {
     const t = raceTarget();
-    if (!t) return '<p class="muted">Both races have started.</p>';
+    if (!t) return '';
     const unit = (k, label) => `<span class="unit" data-unit="${k}">${flipDigit()}${flipDigit()}<small>${label}</small></span>`;
     return `<div class="flipclock"><p class="flip-label">${esc(t.label)}</p>
       <div class="flips">${unit('d', 'Days')}${unit('h', 'Hours')}${unit('m', 'Min')}${unit('s', 'Sec')}</div>
@@ -469,26 +469,49 @@
     else note = `${res.final ? 'Final results.' : 'Results so far. Anyone not posted yet counts as a DNF.'} Updated ${new Date(res.updated).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`
       + (res.menTeam || res.womenTeam ? ` Team champions: ${[res.menTeam && esc(res.menTeam) + ' men', res.womenTeam && esc(res.womenTeam) + ' women'].filter(Boolean).join(', ')}.` : '');
 
-    let rank = 0;
-    const rows = B.members.map((p, i) => {
-      if (p.total != null) rank = i + 1;
-      let detail = '';
-      if (S.open === p.username) {
-        const byRace = (race) => { const l = p.places.filter((x) => S.byId[x.id].race === race); return hasRes ? l.sort((a, b) => (a.place || 999) - (b.place || 999)) : l; };
-        const list = [...byRace('men'), ...byRace('women')];
-        detail = `<tr class="detail"><td></td><td colspan="2"><ul class="picks">${list.map((x) => {
-          const r = S.byId[x.id];
-          return `<li><b>${x.place ? ord(x.place) : hasRes ? 'DNF' : ''}</b>${esc(r.name)}, ${esc(r.school)}</li>`;
-        }).join('') || '<li>No picks yet.</li>'}</ul>
-        ${p.menTeam != null ? `<p class="muted">Team champions: ${esc(p.menTeam || 'none')} men, ${esc(p.womenTeam || 'none')} women.</p>` : ''}</td></tr>`;
+    // One table per contest: overall (the real score), then men only, then women only.
+    // Race tables rank by that race's top-5 total, ties broken by the 6th runner.
+    const dnf = m.dnf || 260;
+    const raceScore = (p, race) => {
+      const v = p.places.filter((x) => S.byId[x.id].race === race).map((x) => x.place || dnf);
+      while (v.length < m.rosterSize) v.push(dnf);
+      v.sort((a, b) => a - b);
+      return { pts: v.slice(0, m.scorers).reduce((t, x) => t + x, 0), sixth: v[m.scorers] };
+    };
+    const table = (key, title, races, list, ptsOf, subOf) => {
+      let rank = 0;
+      const rows = list.map((p, i) => {
+        if (ptsOf(p) != null) rank = i + 1;
+        const id = `${key}:${p.username}`;
+        let detail = '';
+        if (S.open === id) {
+          const byRace = (race) => { const l = p.places.filter((x) => S.byId[x.id].race === race); return hasRes ? l.sort((a, b) => (a.place || 999) - (b.place || 999)) : l; };
+          const picks = races.flatMap(byRace);
+          detail = `<tr class="detail"><td></td><td colspan="2"><ul class="picks">${picks.map((x) => {
+            const r = S.byId[x.id];
+            return `<li><b>${x.place ? ord(x.place) : hasRes ? 'DNF' : ''}</b>${esc(r.name)}, ${esc(r.school)}</li>`;
+          }).join('') || '<li>No picks yet.</li>'}</ul>
+          ${key === 'all' && p.menTeam != null ? `<p class="muted">Team champions: ${esc(p.menTeam || 'none')} men, ${esc(p.womenTeam || 'none')} women.</p>` : ''}</td></tr>`;
+        }
+        return `<tr class="team ${p.you ? 'me' : ''}" data-open="${esc(id)}">
+          <td class="rank">${ptsOf(p) != null ? rank : ''}</td>
+          <td>${esc(p.name)}${p.you ? ' (you)' : ''}<br><span class="school">${subOf(p)}</span></td>
+          <td class="r">${ptsOf(p) != null ? ptsOf(p) : '–'}</td></tr>${detail}`;
+      }).join('');
+      return `<h2>${title}</h2><hr><table><thead><tr><th></th><th>Team</th><th class="r">Score</th></tr></thead><tbody>${rows}</tbody></table>`;
+    };
+    const drafted = (p) => `${p.picks.length} of ${m.rosterSize * 2} drafted`;
+    let html = table('all', 'Standings', ['men', 'women'], B.members, (p) => p.total,
+      (p) => (p.total != null ? `Men ${p.menPts}, women ${p.womenPts}` : drafted(p)));
+    if (hasRes) {
+      for (const [race, title] of [['men', "Men's standings"], ['women', "Women's standings"]]) {
+        const list = B.members.map((p) => ({ ...p, rs: raceScore(p, race) }))
+          .sort((a, b) => a.rs.pts - b.rs.pts || a.rs.sixth - b.rs.sixth);
+        html += table(race, title, [race], list, (p) => p.rs.pts,
+          (p) => `6th runner ${p.rs.sixth >= dnf ? 'DNF' : ord(p.rs.sixth)}`);
       }
-      return `<tr class="team ${p.you ? 'me' : ''}" data-open="${esc(p.username)}">
-        <td class="rank">${p.total != null ? rank : ''}</td>
-        <td>${esc(p.name)}${p.you ? ' (you)' : ''}<br><span class="school">${p.total != null ? `Men ${p.menPts}, women ${p.womenPts}` : `${p.picks.length} of ${m.rosterSize * 2} drafted`}</span></td>
-        <td class="r">${p.total != null ? p.total : '–'}</td></tr>${detail}`;
-    }).join('');
-    $('#app').innerHTML = `<div class="narrow">${flipClockHTML()}<h2>Standings</h2><hr><p>${note}</p>
-      <table><thead><tr><th></th><th>Team</th><th class="r">Score</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+    $('#app').innerHTML = `<div class="narrow">${flipClockHTML()}${html.replace('<hr>', `<hr><p>${note}</p>`)}</div>`;
     $('#app').querySelectorAll('tr[data-open]').forEach((tr) => tr.addEventListener('click', () => {
       S.open = S.open === tr.dataset.open ? null : tr.dataset.open; renderStandings();
     }));

@@ -261,8 +261,8 @@
     }
 
     function closeMainMenu() {
-        var x = document.getElementById("mainmenux");
-        if (x && !document.getElementById("mySidenav").hidden) $(x).trigger("click");
+        // CalcPlot3D closes its menus (and releases their focus trap) on Escape.
+        $("#mainmenux").trigger($.Event("keydown", { key: "Escape" }));
     }
 
     function addMenuItem(dlg) {
@@ -274,7 +274,10 @@
         menu.appendChild(li);
         li.querySelector("button").addEventListener("click", function () {
             // Let CalcPlot3D's own menu handlers finish first, then close it.
-            setTimeout(function () { closeMainMenu(); dlg.open(); }, 0);
+            setTimeout(function () {
+                closeMainMenu();
+                setTimeout(dlg.open, 50); // after the menu hands focus back
+            }, 0);
         });
         return true;
     }

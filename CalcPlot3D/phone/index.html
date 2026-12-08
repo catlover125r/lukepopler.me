@@ -33,8 +33,9 @@
   }
   #phone {
     width: 92px; height: 160px; border: 3px solid var(--green); border-radius: 16px;
-    margin: 0 auto 26px; position: relative; background: #f3f8f5; will-change: transform;
+    margin: 0 auto 26px; position: relative; background: #f3f8f5; color: var(--green);
   }
+  #phone svg { position: absolute; inset: -3px; }
   #phone::after {
     content: ""; position: absolute; left: 50%; bottom: 10px; width: 24px; height: 4px;
     margin-left: -12px; border-radius: 2px; background: var(--green);
@@ -84,7 +85,21 @@
 <body>
   <header><h1>CalcPlot3D Remote</h1></header>
   <main>
-    <div id="phone" aria-hidden="true"></div>
+    <div id="phone" aria-hidden="true">
+      <svg viewBox="0 0 92 160" width="92" height="160">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+        <g stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round">
+          <line x1="14" y1="78" x2="72" y2="78" marker-end="url(#ah)"/>
+          <line x1="40" y1="128" x2="40" y2="24" marker-end="url(#ah)"/>
+        </g>
+        <circle cx="40" cy="78" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/>
+        <circle cx="40" cy="78" r="1.8" fill="currentColor"/>
+        <g fill="currentColor" font-family="Times New Roman, serif" font-style="italic" font-size="17">
+          <text x="70" y="96">x</text><text x="48" y="30">y</text><text x="49" y="95" font-size="14">z</text>
+        </g>
+      </svg>
+    </div>
     <div id="status" role="status" aria-live="polite">Tap Start to connect.</div>
     <button id="start" type="button" class="go">Start</button>
     <button id="recenter" type="button" class="go" hidden>Recenter</button>
@@ -103,10 +118,10 @@
   "use strict";
   var id = new URLSearchParams(location.search).get("id");
   var $ = function (s) { return document.getElementById(s); };
-  var statusEl = $("status"), startBtn = $("start"), recBtn = $("recenter"), pauseBtn = $("pause"), phoneEl = $("phone");
+  var statusEl = $("status"), startBtn = $("start"), recBtn = $("recenter"), pauseBtn = $("pause");
   var RELAY_URL = "wss://calcplot3d-relay.seqback2schoolnight.workers.dev/ws";
   var ws = null, deskHere = false, wantOpen = false, retryMs = 1000, retryTimer = 0;
-  var paused = false, latest = null, lastSent = null, lastSendAt = 0, raf = 0, ref = null, wakeLock = null;
+  var paused = false, latest = null, lastSent = null, lastSendAt = 0, raf = 0, wakeLock = null;
   var SEND_MS = 33; // ~30 updates a second is plenty; the computer smooths between them
 
   function status(text, cls) { statusEl.textContent = text; statusEl.className = cls || ""; }
@@ -143,12 +158,6 @@
   function tick() {
     raf = 0;
     if (!latest) return;
-    if (!ref) ref = latest;
-    // Little phone on screen mirrors the rotation since the last recenter.
-    var r = qmul([ref[0], -ref[1], -ref[2], -ref[3]], latest);
-    var ang = 2 * Math.acos(Math.max(-1, Math.min(1, r[0]))) / D, s = Math.hypot(r[1], r[2], r[3]) || 1;
-    // CSS: +y is down, so flip y; z toward viewer matches.
-    phoneEl.style.transform = "perspective(500px) rotate3d(" + (r[1]/s) + "," + (-r[2]/s) + "," + (r[3]/s) + "," + (-ang) + "deg)";
     if (!live() || paused) return;
     if (lastSent && Math.abs(qdot(lastSent, latest)) > 0.9999999) return;
     var wait = SEND_MS - (performance.now() - lastSendAt);
@@ -158,8 +167,8 @@
   }
   function qdot(a, b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3]; }
 
+  // "I'm facing the computer now": the computer re-reads which way you face.
   function recenter() {
-    ref = latest;
     send({ t: "rebase" });
     if (latest) { lastSent = null; if (!raf) raf = requestAnimationFrame(tick); }
   }
@@ -303,10 +312,10 @@
     if (on === deskHere) return;
     deskHere = on;
     if (on) {
-      status("Connected. Turn your phone!", "ok");
+      status("Your screen is the xy-plane.", "ok");
       showControls(true);
       paused = false; pauseBtn.textContent = "Pause";
-      ref = latest; lastSent = null;
+      lastSent = null;
       keepAwake();
       if (latest && !raf) raf = requestAnimationFrame(tick);
     } else if (ws && ws.readyState === 1) {
@@ -333,8 +342,8 @@
   pauseBtn.addEventListener("click", function () {
     paused = !paused;
     pauseBtn.textContent = paused ? "Resume" : "Pause";
-    status(paused ? "Paused. The graph stays put." : "Connected. Turn your phone!", paused ? "" : "ok");
-    if (!paused) recenter(); // pick up from wherever the phone is now
+    status(paused ? "Paused. The graph stays put." : "Your screen is the xy-plane.", paused ? "" : "ok");
+    if (!paused) { lastSent = null; if (latest && !raf) raf = requestAnimationFrame(tick); }
   });
 })();
 </script>

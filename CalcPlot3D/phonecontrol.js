@@ -2,13 +2,17 @@
  * Phone Control
  * Adds a phone button to the CalcPlot3D toolbar. Clicking it shows a QR code;
  * scanning it opens CalcPlot3D/phone/ on a phone, which streams the phone's
- * orientation here through a small WebSocket relay. Turning the phone
- * turns the graph the same way.
+ * orientation here through a small WebSocket relay.
  *
- * The phone sends its orientation as a quaternion. We keep a reference
- * orientation (q0) and the camera at that moment; the graph is rotated by the
- * phone's rotation since then, measured in the phone's own frame
- * (x right, y up, z out of the screen), which lines up with the screen's.
+ * The phone's screen IS the xy-plane: graph x points to the phone's right,
+ * graph y to the top of the phone, graph z straight out of the screen. Hold
+ * the phone flat and z points up; hold it facing you and you look down the
+ * z-axis at the xy-plane.
+ *
+ * The phone sends its orientation as a quaternion (phone axes -> earth axes:
+ * east, north, up). To know where "you" are, we assume you face the computer
+ * when you connect or tap Recenter, and take your facing direction from the
+ * way the phone points then.
  */
 (function () {
     "use strict";
@@ -19,7 +23,7 @@
 
     var ws = null, room = null, phoneHere = false, retryMs = 1000, retryTimer = 0;
     var target = null, current = null;   // latest and smoothed phone quaternions [w,x,y,z]
-    var base = null;                     // { q0, focus, dist, upLen, r, u, b }
+    var base = null;                     // { focus, dist, upLen, b, u }: camera size + your viewpoint in earth axes
     var rebase = true, raf = 0, zoomLog = 0;  // zoomLog: zoom still to apply, as ln(factor)
     var ui = {};
 
@@ -30,7 +34,6 @@
                 a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1],
                 a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0]];
     }
-    function qconj(q) { return [q[0], -q[1], -q[2], -q[3]]; }
     function qnorm(q) {
         var n = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
         return [q[0] / n, q[1] / n, q[2] / n, q[3] / n];
@@ -55,29 +58,36 @@
     // ---------- Camera ----------
     function plot() { return window.app && window.app.Y ? window.app.Y : null; }
 
-    // Remember the camera now, in screen axes: r = right, u = up, b = toward the viewer.
+    // Keep the camera's distance and focus, and work out which way you face:
+    // the horizontal direction the phone points away from you (its back when
+    // held up, its top when lying flat). b = toward you, u = up, in earth axes.
     function captureBase(q) {
         var Y = plot();
         if (!Y) return null;
-        var f = Y.focus.slice(0, 3), c = Y.center.slice(0, 3), up = Y.up.slice(0, 3);
-        var back = sub(c, f), b = unit(back);
-        var r = unit(cross(up, b));
-        if (len(cross(up, b)) < 1e-9) r = unit(cross([0, 1, 0], b)); // looking straight along up
-        return { q0: q.slice(), focus: f, dist: len(back), upLen: len(up) || 2,
-                 r: r, u: cross(b, r), b: b };
+        var R = qmat(q), f = Y.focus.slice(0, 3), back = sub(Y.center.slice(0, 3), f);
+        var col = function (i) { return [R[i], R[3 + i], R[6 + i]]; };
+        var fwd = sub(col(1), col(2));                 // phone top minus phone front
+        fwd[2] = 0;
+        if (len(fwd) < 0.2) { fwd = col(1); fwd[2] = 0; }
+        if (len(fwd) < 0.2) fwd = [0, 1, 0];
+        fwd = unit(fwd);
+        return { focus: f, dist: len(back) || 10, upLen: len(Y.up.slice(0, 3)) || 2,
+                 b: scale(fwd, -1), u: [0, 0, 1] };
     }
 
     function applyPose(q) {
         var Y = plot();
         if (!Y || !base) return false;
         if (Y.X) { setStatus("Switch to 3D mode to steer with your phone"); return false; }
-        // Phone rotation since the reference, in the phone's (= screen's) frame.
-        var R = qmat(qmul(qconj(base.q0), q));
-        // Turning the graph by R is the same as turning the camera by R^T:
-        // in screen axes the camera moves to R^T*e3 with up R^T*e2.
-        var B = base, f = B.focus;
-        var dir = [0, 1, 2].map(function (i) { return B.r[i] * R[6] + B.u[i] * R[7] + B.b[i] * R[8]; });
-        var upv = [0, 1, 2].map(function (i) { return B.r[i] * R[3] + B.u[i] * R[4] + B.b[i] * R[5]; });
+        // Graph axes = phone axes, so a direction in earth axes becomes graph
+        // coordinates through R^T. The camera sits toward you, with your up.
+        var R = qmat(q), B = base, f = B.focus;
+        var toGraph = function (v) {
+            return [R[0] * v[0] + R[3] * v[1] + R[6] * v[2],
+                    R[1] * v[0] + R[4] * v[1] + R[7] * v[2],
+                    R[2] * v[0] + R[5] * v[1] + R[8] * v[2]];
+        };
+        var dir = toGraph(B.b), upv = toGraph(B.u);
         Y.center = [f[0] + B.dist * dir[0], f[1] + B.dist * dir[1], f[2] + B.dist * dir[2], 1];
         Y.up = scale(upv, B.upLen).concat(1);
         return true;
@@ -104,6 +114,7 @@
                 current = target.slice();
                 base = captureBase(current);
                 rebase = false;
+                if (applyPose(current)) redraw = true;
             } else {
                 var next = qlerp(current, target, SMOOTH);
                 var moved = 1 - Math.abs(qdot(next, current));
@@ -276,15 +287,6 @@
             ui.warn.textContent = "Heads up: your phone needs to open this over https on the real site " +
                 "(e.g. lukepopler.me), not localhost.";
         }
-
-        // Dragging with the mouse moves the camera, so the phone's next move starts from there.
-        var canvas = document.getElementById("plot3D");
-        if (canvas) {
-            ["mousedown", "touchstart", "wheel"].forEach(function (ev) {
-                canvas.addEventListener(ev, function () { rebase = true; }, { passive: true });
-            });
-        }
-        document.addEventListener("keydown", function () { rebase = true; });
     }
 
     function drawQR() {

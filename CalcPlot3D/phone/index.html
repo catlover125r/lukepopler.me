@@ -4,58 +4,64 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#1d5c39">
+<meta name="theme-color" content="#297f4e">
 <title>CalcPlot3D Remote</title>
 <link rel="icon" href="../CalcPlot3D.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kavivanar&display=swap" rel="stylesheet">
 <style>
-  :root {
-    --bg: #10231a; --panel: #173226; --ink: #f2f7f3; --muted: #a9c3b3;
-    --green: #2a7f4f; --green-hi: #3aa56a; --warn: #ffb4a8;
-  }
+  /* Matches CalcPlot3D: white page, green rounded title bar, Kavivanar font. */
+  :root { --green: #297f4e; --green-dark: #1f6139; --ink: #111; --muted: #555; --err: #b00020; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; }
+  html, body { margin: 0; height: 100%; background: #fff; }
   body {
-    background: var(--bg); color: var(--ink);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+    color: var(--ink); font-family: Kavivanar, cursive;
+    display: flex; flex-direction: column; align-items: center;
+    padding: max(6px, env(safe-area-inset-top)) 6px max(24px, env(safe-area-inset-bottom));
     text-align: center; -webkit-user-select: none; user-select: none;
     -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
   }
-  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 650; letter-spacing: .2px; }
-  .sub { color: var(--muted); font-size: 15px; margin: 0 0 22px; line-height: 1.4; max-width: 320px; }
+  header {
+    width: 100%; background: var(--green); border: 1px solid silver; border-radius: 5px;
+    color: #fff; padding: 4px 10px;
+  }
+  h1 { margin: 0; font-size: 24px; font-weight: 400; line-height: 1.5; }
+  main {
+    flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 0 14px;
+  }
   #phone {
-    width: 92px; height: 160px; border: 3px solid var(--green-hi); border-radius: 16px;
-    margin: 8px auto 26px; position: relative; background: var(--panel);
-    transition: border-color .3s; will-change: transform;
+    width: 92px; height: 160px; border: 3px solid var(--green); border-radius: 16px;
+    margin: 0 auto 26px; position: relative; background: #f3f8f5; will-change: transform;
   }
   #phone::after {
     content: ""; position: absolute; left: 50%; bottom: 10px; width: 24px; height: 4px;
-    margin-left: -12px; border-radius: 2px; background: var(--green-hi);
+    margin-left: -12px; border-radius: 2px; background: var(--green);
   }
-  #status { font-size: 16px; min-height: 1.4em; margin-bottom: 18px; color: var(--muted); }
-  #status.ok { color: #7cfc9a; }
-  #status.err { color: var(--warn); }
+  #status { font-size: 18px; min-height: 1.5em; margin-bottom: 18px; color: var(--muted); }
+  #status.ok { color: var(--green); }
+  #status.err { color: var(--err); }
   button {
-    font: inherit; font-size: 18px; font-weight: 600; border: 0; border-radius: 14px;
-    padding: 16px 0; width: min(300px, 100%); margin: 6px 0; cursor: pointer;
-    background: var(--green); color: #fff; touch-action: manipulation;
+    font: inherit; font-size: 20px; border: 1px solid #000; border-radius: 5px;
+    padding: 12px 0; width: min(300px, 100%); margin: 6px 0; cursor: pointer;
+    background: #fff; color: var(--ink); touch-action: manipulation;
   }
-  button:active { background: var(--green-hi); }
-  button.secondary { background: var(--panel); color: var(--ink); border: 1px solid #2d5a43; }
+  button:active { background: #eaeaea; }
+  button.go { background: var(--green); border-color: var(--green-dark); color: #fff; }
+  button.go:active { background: var(--green-dark); }
   button[hidden] { display: none; }
-  .tip { color: var(--muted); font-size: 13px; margin-top: 18px; max-width: 300px; line-height: 1.45; }
 </style>
 </head>
 <body>
-  <h1>CalcPlot3D Remote</h1>
-  <p class="sub">Hold your phone facing you, like it's the screen, and turn it to turn the graph.</p>
-  <div id="phone" aria-hidden="true"></div>
-  <div id="status" role="status" aria-live="polite">Tap Start to connect.</div>
-  <button id="start" type="button">Start</button>
-  <button id="recenter" type="button" hidden>Recenter</button>
-  <button id="pause" type="button" class="secondary" hidden>Pause</button>
-  <p class="tip" id="tip" hidden>Recenter makes the way you're holding the phone right now match the graph as it looks now. Pause, move the phone, then Resume to reposition.</p>
+  <header><h1>CalcPlot3D Remote</h1></header>
+  <main>
+    <div id="phone" aria-hidden="true"></div>
+    <div id="status" role="status" aria-live="polite">Tap Start to connect.</div>
+    <button id="start" type="button" class="go">Start</button>
+    <button id="recenter" type="button" class="go" hidden>Recenter</button>
+    <button id="pause" type="button" hidden>Pause</button>
+  </main>
 
 <script>
 (function () {
@@ -149,7 +155,7 @@
   function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
 
   function showControls(on) {
-    recBtn.hidden = !on; pauseBtn.hidden = !on; $("tip").hidden = !on; startBtn.hidden = on;
+    recBtn.hidden = !on; pauseBtn.hidden = !on; startBtn.hidden = on;
   }
 
   function connect() {

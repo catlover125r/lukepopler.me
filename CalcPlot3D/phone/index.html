@@ -7,7 +7,6 @@
 <meta name="theme-color" content="#1d5c39">
 <title>CalcPlot3D Remote</title>
 <link rel="icon" href="../CalcPlot3D.ico">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <style>
   :root {
     --bg: #10231a; --panel: #173226; --ink: #f2f7f3; --muted: #a9c3b3;
@@ -64,7 +63,10 @@
   var id = new URLSearchParams(location.search).get("id");
   var $ = function (s) { return document.getElementById(s); };
   var statusEl = $("status"), startBtn = $("start"), recBtn = $("recenter"), pauseBtn = $("pause"), phoneEl = $("phone");
-  var peer = null, conn = null, paused = false, latest = null, lastSent = null, raf = 0, ref = null, wakeLock = null;
+  var RELAY_URL = "wss://calcplot3d-relay.seqback2schoolnight.workers.dev/ws";
+  var ws = null, deskHere = false, wantOpen = false, retryMs = 1000, retryTimer = 0;
+  var paused = false, latest = null, lastSent = null, lastSendAt = 0, raf = 0, ref = null, wakeLock = null;
+  var SEND_MS = 33; // ~30 updates a second is plenty; the computer smooths between them
 
   function status(text, cls) { statusEl.textContent = text; statusEl.className = cls || ""; }
 
@@ -106,16 +108,18 @@
     var ang = 2 * Math.acos(Math.max(-1, Math.min(1, r[0]))) / D, s = Math.hypot(r[1], r[2], r[3]) || 1;
     // CSS: +y is down, so flip y; z toward viewer matches.
     phoneEl.style.transform = "perspective(500px) rotate3d(" + (r[1]/s) + "," + (-r[2]/s) + "," + (r[3]/s) + "," + (-ang) + "deg)";
-    if (!conn || !conn.open || paused) return;
+    if (!live() || paused) return;
     if (lastSent && Math.abs(qdot(lastSent, latest)) > 0.9999999) return;
-    lastSent = latest;
-    conn.send({ t: "q", q: latest.map(function (v) { return Math.round(v * 1e6) / 1e6; }) });
+    var wait = SEND_MS - (performance.now() - lastSendAt);
+    if (wait > 0) { setTimeout(function () { if (!raf) raf = requestAnimationFrame(tick); }, wait); return; }
+    lastSent = latest; lastSendAt = performance.now();
+    send({ t: "q", q: latest.map(function (v) { return Math.round(v * 1e5) / 1e5; }) });
   }
   function qdot(a, b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3]; }
 
   function recenter() {
     ref = latest;
-    if (conn && conn.open) conn.send({ t: "rebase" });
+    send({ t: "rebase" });
     if (latest) { lastSent = null; if (!raf) raf = requestAnimationFrame(tick); }
   }
 
@@ -123,7 +127,7 @@
     try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
   }
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible" && conn && conn.open) keepAwake();
+    if (document.visibilityState === "visible" && live()) keepAwake();
   });
 
   async function start() {
@@ -141,38 +145,62 @@
     connect();
   }
 
-  function connect() {
-    if (typeof Peer !== "function") { status("Couldn't load the connection library. Check your internet.", "err"); startBtn.disabled = false; return; }
-    status("Connecting…");
-    if (!peer || peer.destroyed) {
-      peer = new Peer({ debug: 0 });
-      peer.on("open", openConn);
-      peer.on("disconnected", function () { if (!peer.destroyed) peer.reconnect(); });
-      peer.on("error", function (e) {
-        if (e && e.type === "peer-unavailable") status("Your computer's link expired. Open the phone button again and rescan.", "err");
-        else status("Connection problem (" + (e && e.type || "unknown") + "). Tap Start to retry.", "err");
-        startBtn.hidden = false; startBtn.disabled = false; startBtn.textContent = "Retry";
-      });
-    } else if (peer.open) openConn();
+  function live() { return ws && ws.readyState === 1 && deskHere; }
+  function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+
+  function showControls(on) {
+    recBtn.hidden = !on; pauseBtn.hidden = !on; $("tip").hidden = !on; startBtn.hidden = on;
   }
 
-  function openConn() {
-    if (conn) conn.close();
-    conn = peer.connect(id, { serialization: "json", reliable: true });
-    conn.on("open", function () {
+  function connect() {
+    wantOpen = true;
+    clearTimeout(retryTimer);
+    if (ws && ws.readyState <= 1) return;
+    status("Connecting…");
+    var s = new WebSocket(RELAY_URL + "?room=" + encodeURIComponent(id) + "&role=phone");
+    ws = s;
+    s.onopen = function () { retryMs = 1000; startBtn.hidden = true; status("Waiting for your computer…"); };
+    s.onmessage = function (ev) {
+      var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.t === "peer") setDesk(!!m.here);
+      else if (m.t === "bye") hangUp("Disconnected from your computer.");
+    };
+    s.onclose = function (ev) {
+      if (ws !== s) return;
+      ws = null; setDesk(false);
+      if (!wantOpen) return;
+      if (ev.code === 4000) { hangUp("Another phone took over."); return; }
+      status("Connection lost. Reconnecting…", "err");
+      retryTimer = setTimeout(connect, retryMs);
+      retryMs = Math.min(retryMs * 2, 15000);
+    };
+  }
+
+  function setDesk(on) {
+    if (on === deskHere) return;
+    deskHere = on;
+    if (on) {
       status("Connected. Turn your phone!", "ok");
-      startBtn.hidden = true; recBtn.hidden = false; pauseBtn.hidden = false; $("tip").hidden = false;
+      showControls(true);
       paused = false; pauseBtn.textContent = "Pause";
       ref = latest; lastSent = null;
       keepAwake();
       if (latest && !raf) raf = requestAnimationFrame(tick);
-    });
-    conn.on("close", function () {
-      status("Disconnected from your computer.", "err");
-      recBtn.hidden = true; pauseBtn.hidden = true;
-      startBtn.hidden = false; startBtn.disabled = false; startBtn.textContent = "Reconnect";
-      if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; }
-    });
+    } else if (ws && ws.readyState === 1) {
+      status("Waiting for your computer… (keep CalcPlot3D open)");
+      showControls(false); startBtn.hidden = true;
+    }
+  }
+
+  function hangUp(msg) {
+    wantOpen = false;
+    clearTimeout(retryTimer);
+    if (ws) { var s = ws; ws = null; s.close(); }
+    deskHere = false;
+    status(msg, "err");
+    showControls(false);
+    startBtn.disabled = false; startBtn.textContent = "Reconnect";
+    if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; }
   }
 
   startBtn.addEventListener("click", function () {

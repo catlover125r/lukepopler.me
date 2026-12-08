@@ -1,0 +1,1 @@
+{ "name": "calcplot3d-relay", "private": true, "devDependencies": { "wrangler": "4.171.1" } }

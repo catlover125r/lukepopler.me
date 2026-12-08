@@ -2,7 +2,7 @@
  * Phone Control
  * Adds a phone button to the CalcPlot3D toolbar. Clicking it shows a QR code;
  * scanning it opens CalcPlot3D/phone/ on a phone, which streams the phone's
- * orientation here over a WebRTC data channel (PeerJS). Turning the phone
+ * orientation here through a small WebSocket relay. Turning the phone
  * turns the graph the same way.
  *
  * The phone sends its orientation as a quaternion. We keep a reference
@@ -13,11 +13,11 @@
 (function () {
     "use strict";
 
-    var PEERJS_URL = "https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js";
+    var RELAY_URL = "wss://calcplot3d-relay.seqback2schoolnight.workers.dev/ws";
     var QRCODE_URL = "../qrcode/qrcode.js";
     var SMOOTH = 0.45; // fraction of the way to the latest phone pose per frame
 
-    var peer = null, conn = null, peerId = null;
+    var ws = null, room = null, phoneHere = false, retryMs = 1000, retryTimer = 0;
     var target = null, current = null;   // latest and smoothed phone quaternions [w,x,y,z]
     var base = null;                     // { q0, focus, dist, upLen, r, u, b }
     var rebase = true, raf = 0;
@@ -121,54 +121,64 @@
 
     function phoneURL() {
         var dir = location.pathname.replace(/[^/]*$/, "");
-        return location.origin + dir + "phone/?id=" + encodeURIComponent(peerId);
+        return location.origin + dir + "phone/?id=" + encodeURIComponent(room);
     }
 
-    function startPeer() {
-        if (peer && !peer.destroyed) return;
-        peerId = randomId();
-        setStatus("Getting a link ready…");
-        peer = new Peer(peerId, { debug: 0 });
-        peer.on("open", function () { drawQR(); setStatus("Scan the code with your phone's camera"); });
-        peer.on("connection", attach);
-        peer.on("disconnected", function () { if (!peer.destroyed) peer.reconnect(); });
-        peer.on("error", function (e) {
-            if (e && e.type === "peer-unavailable") return;
-            setStatus("Connection problem (" + (e && e.type || "unknown") + "). Close and try again.");
-            if (e && (e.type === "network" || e.type === "server-error" || e.type === "socket-error" || e.type === "unavailable-id")) {
-                peer.destroy(); peer = null;
-            }
-        });
-    }
-
-    function attach(c) {
-        if (conn && conn !== c) conn.close();
-        conn = c;
-        c.on("open", function () {
-            rebase = true; target = null; current = null;
-            var Y = plot();
-            if (Y && Y.pO) Y.pO(); // stop auto-spin so it doesn't fight the phone
-            setConnected(true);
-            c.send({ t: "hello" });
-            setTimeout(closeDialog, 900);
-        });
-        c.on("data", function (m) {
+    // The computer and phone both connect to a tiny relay (Cloudflare Worker,
+    // source in _tools/calcplot3d-relay) that passes messages between them.
+    function startRelay() {
+        if (ws && ws.readyState <= 1) return;
+        clearTimeout(retryTimer);
+        if (!room) room = randomId();
+        if (!phoneHere) setStatus("Getting a link ready…");
+        var s = new WebSocket(RELAY_URL + "?room=" + room + "&role=desk");
+        ws = s;
+        s.onopen = function () {
+            retryMs = 1000;
+            drawQR();
+            if (!phoneHere) setStatus("Scan the code with your phone's camera");
+        };
+        s.onmessage = function (ev) {
+            var m;
+            try { m = JSON.parse(ev.data); } catch (e) { return; }
             if (!m || typeof m !== "object") return;
-            if (m.t === "q" && Array.isArray(m.q) && m.q.length === 4 && m.q.every(isFinite)) {
+            if (m.t === "peer") {
+                setPhone(!!m.here);
+            } else if (m.t === "q" && Array.isArray(m.q) && m.q.length === 4 && m.q.every(isFinite)) {
+                if (!phoneHere) setPhone(true);
                 target = qnorm(m.q.map(Number));
                 schedule();
             } else if (m.t === "rebase") {
                 rebase = true; schedule();
             }
-        });
-        c.on("close", function () { if (conn === c) { conn = null; setConnected(false); } });
-        c.on("error", function () { if (conn === c) { conn = null; setConnected(false); } });
+        };
+        s.onclose = function () {
+            if (ws !== s) return;
+            ws = null;
+            setPhone(false);
+            setStatus("Reconnecting…");
+            retryTimer = setTimeout(startRelay, retryMs);
+            retryMs = Math.min(retryMs * 2, 15000);
+        };
+    }
+
+    function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+
+    function setPhone(on) {
+        if (on === phoneHere) return;
+        phoneHere = on;
+        target = null; current = null; base = null; rebase = true;
+        if (on) {
+            var Y = plot();
+            if (Y && Y.pO) Y.pO(); // stop auto-spin so it doesn't fight the phone
+            setTimeout(closeDialog, 900);
+        }
+        setConnected(on);
     }
 
     function disconnect() {
-        if (conn) conn.close();
-        conn = null; target = null; base = null;
-        setConnected(false);
+        send({ t: "bye" }); // the phone hangs up when it gets this
+        setPhone(false);
     }
 
     // ---------- UI ----------
@@ -262,7 +272,7 @@
         var url = phoneURL();
         ui.link.href = url;
         ui.link.textContent = url;
-        if (conn) return;
+        if (phoneHere) return;
         loadScript(QRCODE_URL, function () { return typeof qrcode === "function"; }).then(function () {
             var qr = qrcode(0, "M");
             qr.addData(url);
@@ -275,12 +285,11 @@
     function openDialog() {
         ui.dialog.hidden = false;
         ui.dialog.querySelector("#phoneClose").focus();
-        if (conn) { showConnected(); return; }
+        if (phoneHere) { showConnected(); return; }
         ui.qr.className = "";
-        if (!peer || peer.destroyed) ui.qr.textContent = "…";
-        loadScript(PEERJS_URL, function () { return typeof Peer === "function"; })
-            .then(function () { startPeer(); if (peer && peer.open) { drawQR(); setStatus("Scan the code with your phone's camera"); } })
-            .catch(function (e) { setStatus(e.message); });
+        if (!ws || ws.readyState !== 1) ui.qr.textContent = "…";
+        else drawQR();
+        startRelay();
     }
     function closeDialog() { ui.dialog.hidden = true; }
 
@@ -300,7 +309,7 @@
             if (msg) msg.textContent = "Phone connected — turn it to turn the graph";
         } else {
             ui.disc.hidden = true;
-            if (peer && peer.open) { drawQR(); setStatus("Phone disconnected. Scan again to reconnect."); }
+            if (ws && ws.readyState === 1) { drawQR(); setStatus("Phone disconnected. Scan again to reconnect."); }
         }
     }
 

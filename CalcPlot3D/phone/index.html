@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1d5c39">
+<title>CalcPlot3D Remote</title>
+<link rel="icon" href="../CalcPlot3D.ico">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<style>
+  :root {
+    --bg: #10231a; --panel: #173226; --ink: #f2f7f3; --muted: #a9c3b3;
+    --green: #2a7f4f; --green-hi: #3aa56a; --warn: #ffb4a8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+    text-align: center; -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
+  }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 650; letter-spacing: .2px; }
+  .sub { color: var(--muted); font-size: 15px; margin: 0 0 22px; line-height: 1.4; max-width: 320px; }
+  #phone {
+    width: 92px; height: 160px; border: 3px solid var(--green-hi); border-radius: 16px;
+    margin: 8px auto 26px; position: relative; background: var(--panel);
+    transition: border-color .3s; will-change: transform;
+  }
+  #phone::after {
+    content: ""; position: absolute; left: 50%; bottom: 10px; width: 24px; height: 4px;
+    margin-left: -12px; border-radius: 2px; background: var(--green-hi);
+  }
+  #status { font-size: 16px; min-height: 1.4em; margin-bottom: 18px; color: var(--muted); }
+  #status.ok { color: #7cfc9a; }
+  #status.err { color: var(--warn); }
+  button {
+    font: inherit; font-size: 18px; font-weight: 600; border: 0; border-radius: 14px;
+    padding: 16px 0; width: min(300px, 100%); margin: 6px 0; cursor: pointer;
+    background: var(--green); color: #fff; touch-action: manipulation;
+  }
+  button:active { background: var(--green-hi); }
+  button.secondary { background: var(--panel); color: var(--ink); border: 1px solid #2d5a43; }
+  button[hidden] { display: none; }
+  .tip { color: var(--muted); font-size: 13px; margin-top: 18px; max-width: 300px; line-height: 1.45; }
+</style>
+</head>
+<body>
+  <h1>CalcPlot3D Remote</h1>
+  <p class="sub">Hold your phone facing you, like it's the screen, and turn it to turn the graph.</p>
+  <div id="phone" aria-hidden="true"></div>
+  <div id="status" role="status" aria-live="polite">Tap Start to connect.</div>
+  <button id="start" type="button">Start</button>
+  <button id="recenter" type="button" hidden>Recenter</button>
+  <button id="pause" type="button" class="secondary" hidden>Pause</button>
+  <p class="tip" id="tip" hidden>Recenter makes the way you're holding the phone right now match the graph as it looks now. Pause, move the phone, then Resume to reposition.</p>
+
+<script>
+(function () {
+  "use strict";
+  var id = new URLSearchParams(location.search).get("id");
+  var $ = function (s) { return document.getElementById(s); };
+  var statusEl = $("status"), startBtn = $("start"), recBtn = $("recenter"), pauseBtn = $("pause"), phoneEl = $("phone");
+  var peer = null, conn = null, paused = false, latest = null, lastSent = null, raf = 0, ref = null, wakeLock = null;
+
+  function status(text, cls) { statusEl.textContent = text; statusEl.className = cls || ""; }
+
+  if (!id) { status("Scan the QR code from CalcPlot3D on your computer.", "err"); startBtn.hidden = true; return; }
+
+  // ---- Orientation -> quaternion [w,x,y,z] (device frame -> earth frame) ----
+  var D = Math.PI / 180;
+  function qmul(a, b) {
+    return [a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3], a[0]*b[1]+a[1]*b[0]+a[2]*b[3]-a[3]*b[2],
+            a[0]*b[2]-a[1]*b[3]+a[2]*b[0]+a[3]*b[1], a[0]*b[3]+a[1]*b[2]-a[2]*b[1]+a[3]*b[0]];
+  }
+  function axis(ax, deg) {
+    var h = deg * D / 2, s = Math.sin(h), q = [Math.cos(h), 0, 0, 0];
+    q[ax] = s; return q;
+  }
+  function screenAngle() {
+    if (screen.orientation && typeof screen.orientation.angle === "number") return screen.orientation.angle;
+    return typeof window.orientation === "number" ? window.orientation : 0;
+  }
+  // DeviceOrientation is intrinsic Z(alpha) X'(beta) Y''(gamma); then turn the
+  // device frame into the screen frame so landscape works too.
+  function toQuat(e) {
+    var q = qmul(qmul(axis(3, e.alpha || 0), axis(1, e.beta || 0)), axis(2, e.gamma || 0));
+    return qmul(q, axis(3, -screenAngle()));
+  }
+
+  function onOrient(e) {
+    if (e.alpha == null && e.beta == null) return;
+    latest = toQuat(e);
+    if (!raf) raf = requestAnimationFrame(tick);
+  }
+
+  function tick() {
+    raf = 0;
+    if (!latest) return;
+    if (!ref) ref = latest;
+    // Little phone on screen mirrors the rotation since the last recenter.
+    var r = qmul([ref[0], -ref[1], -ref[2], -ref[3]], latest);
+    var ang = 2 * Math.acos(Math.max(-1, Math.min(1, r[0]))) / D, s = Math.hypot(r[1], r[2], r[3]) || 1;
+    // CSS: +y is down, so flip y; z toward viewer matches.
+    phoneEl.style.transform = "perspective(500px) rotate3d(" + (r[1]/s) + "," + (-r[2]/s) + "," + (r[3]/s) + "," + (-ang) + "deg)";
+    if (!conn || !conn.open || paused) return;
+    if (lastSent && Math.abs(qdot(lastSent, latest)) > 0.9999999) return;
+    lastSent = latest;
+    conn.send({ t: "q", q: latest.map(function (v) { return Math.round(v * 1e6) / 1e6; }) });
+  }
+  function qdot(a, b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3]; }
+
+  function recenter() {
+    ref = latest;
+    if (conn && conn.open) conn.send({ t: "rebase" });
+    if (latest) { lastSent = null; if (!raf) raf = requestAnimationFrame(tick); }
+  }
+
+  async function keepAwake() {
+    try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && conn && conn.open) keepAwake();
+  });
+
+  async function start() {
+    startBtn.disabled = true;
+    // iOS asks for motion permission; it has to come from a tap.
+    if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+      try {
+        var p = await DeviceOrientationEvent.requestPermission();
+        if (p !== "granted") { status("Motion access was denied. Allow it in Settings, then reload.", "err"); startBtn.disabled = false; return; }
+      } catch (e) { status("Couldn't get motion access: " + e.message, "err"); startBtn.disabled = false; return; }
+    }
+    if (!window.isSecureContext) { status("This page needs https to read motion.", "err"); }
+    window.addEventListener("deviceorientation", onOrient);
+    setTimeout(function () { if (!latest) status("No motion data from this device. Is it a phone?", "err"); }, 2500);
+    connect();
+  }
+
+  function connect() {
+    if (typeof Peer !== "function") { status("Couldn't load the connection library. Check your internet.", "err"); startBtn.disabled = false; return; }
+    status("Connecting…");
+    if (!peer || peer.destroyed) {
+      peer = new Peer({ debug: 0 });
+      peer.on("open", openConn);
+      peer.on("disconnected", function () { if (!peer.destroyed) peer.reconnect(); });
+      peer.on("error", function (e) {
+        if (e && e.type === "peer-unavailable") status("Your computer's link expired. Open the phone button again and rescan.", "err");
+        else status("Connection problem (" + (e && e.type || "unknown") + "). Tap Start to retry.", "err");
+        startBtn.hidden = false; startBtn.disabled = false; startBtn.textContent = "Retry";
+      });
+    } else if (peer.open) openConn();
+  }
+
+  function openConn() {
+    if (conn) conn.close();
+    conn = peer.connect(id, { serialization: "json", reliable: true });
+    conn.on("open", function () {
+      status("Connected. Turn your phone!", "ok");
+      startBtn.hidden = true; recBtn.hidden = false; pauseBtn.hidden = false; $("tip").hidden = false;
+      paused = false; pauseBtn.textContent = "Pause";
+      ref = latest; lastSent = null;
+      keepAwake();
+      if (latest && !raf) raf = requestAnimationFrame(tick);
+    });
+    conn.on("close", function () {
+      status("Disconnected from your computer.", "err");
+      recBtn.hidden = true; pauseBtn.hidden = true;
+      startBtn.hidden = false; startBtn.disabled = false; startBtn.textContent = "Reconnect";
+      if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; }
+    });
+  }
+
+  startBtn.addEventListener("click", function () {
+    if (startBtn.textContent === "Start") start(); else { startBtn.disabled = true; connect(); }
+  });
+  recBtn.addEventListener("click", recenter);
+  pauseBtn.addEventListener("click", function () {
+    paused = !paused;
+    pauseBtn.textContent = paused ? "Resume" : "Pause";
+    status(paused ? "Paused. The graph stays put." : "Connected. Turn your phone!", paused ? "" : "ok");
+    if (!paused) recenter(); // pick up from wherever the phone is now
+  });
+})();
+</script>
+</body>
+</html>

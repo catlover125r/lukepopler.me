@@ -20,7 +20,7 @@
     var ws = null, room = null, phoneHere = false, retryMs = 1000, retryTimer = 0;
     var target = null, current = null;   // latest and smoothed phone quaternions [w,x,y,z]
     var base = null;                     // { q0, focus, dist, upLen, r, u, b }
-    var rebase = true, raf = 0;
+    var rebase = true, raf = 0, zoomLog = 0;  // zoomLog: zoom still to apply, as ln(factor)
     var ui = {};
 
     // ---------- Small math helpers ----------
@@ -69,8 +69,8 @@
 
     function applyPose(q) {
         var Y = plot();
-        if (!Y || !base) return;
-        if (Y.X) { setStatus("Switch to 3D mode to steer with your phone"); return; }
+        if (!Y || !base) return false;
+        if (Y.X) { setStatus("Switch to 3D mode to steer with your phone"); return false; }
         // Phone rotation since the reference, in the phone's (= screen's) frame.
         var R = qmat(qmul(qconj(base.q0), q));
         // Turning the graph by R is the same as turning the camera by R^T:
@@ -80,24 +80,40 @@
         var upv = [0, 1, 2].map(function (i) { return B.r[i] * R[3] + B.u[i] * R[4] + B.b[i] * R[5]; });
         Y.center = [f[0] + B.dist * dir[0], f[1] + B.dist * dir[1], f[2] + B.dist * dir[2], 1];
         Y.up = scale(upv, B.upLen).concat(1);
-        Y.clear();
-        Y.tt();
+        return true;
+    }
+
+    // Zoom from the phone's zoom bar arrives as multiplicative steps; we ease
+    // them in (in log space) so it glides instead of stepping.
+    function applyZoom() {
+        var Y = plot();
+        if (!Y || typeof Y.zoom !== "number" || !zoomLog) return false;
+        var step = Math.abs(zoomLog) < 1e-3 ? zoomLog : zoomLog * 0.5;
+        zoomLog -= step;
+        var minZoom = 0.001;
+        try { minZoom = 0.05 / (Math.max(Y.domain.$v(), Y.domain.wv(), Y.domain.Mv()) / 4); } catch (e) {}
+        Y.zoom = Math.min(1000, Math.max(minZoom, Y.zoom * Math.exp(step)));
+        return true;
     }
 
     function frame() {
         raf = 0;
-        if (!target) return;
-        if (rebase || !base || !current) {
-            current = target.slice();
-            base = captureBase(current);
-            rebase = false;
-            return;
+        var redraw = applyZoom();
+        if (target) {
+            if (rebase || !base || !current) {
+                current = target.slice();
+                base = captureBase(current);
+                rebase = false;
+            } else {
+                var next = qlerp(current, target, SMOOTH);
+                var moved = 1 - Math.abs(qdot(next, current));
+                current = next;
+                if (moved > 1e-10 && applyPose(current)) redraw = true;
+            }
         }
-        var next = qlerp(current, target, SMOOTH);
-        var moved = 1 - Math.abs(qdot(next, current));
-        current = next;
-        if (moved > 1e-10) applyPose(current);
-        if (1 - Math.abs(qdot(current, target)) > 1e-10) schedule(); // keep easing toward the phone
+        if (redraw) { var Y = plot(); Y.clear(); Y.tt(); }
+        // keep easing toward the phone
+        if (zoomLog || (target && current && 1 - Math.abs(qdot(current, target)) > 1e-10)) schedule();
     }
     function qdot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]; }
     function schedule() { if (!raf) raf = requestAnimationFrame(frame); }
@@ -147,6 +163,9 @@
             } else if (m.t === "q" && Array.isArray(m.q) && m.q.length === 4 && m.q.every(isFinite)) {
                 if (!phoneHere) setPhone(true);
                 target = qnorm(m.q.map(Number));
+                schedule();
+            } else if (m.t === "zoom" && isFinite(m.f) && m.f > 0) {
+                zoomLog = Math.max(-3, Math.min(3, zoomLog + Math.log(Math.min(4, Math.max(0.25, +m.f)))));
                 schedule();
             } else if (m.t === "rebase") {
                 rebase = true; schedule();

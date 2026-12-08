@@ -51,6 +51,34 @@
   button.go { background: var(--green); border-color: var(--green-dark); color: #fff; }
   button.go:active { background: var(--green-dark); }
   button[hidden] { display: none; }
+
+  /* Zoom bar: drag along the middle for fine zoom, hold an end to keep zooming. */
+  footer { width: 100%; display: flex; justify-content: center; padding: 8px 14px 4px; }
+  #zoombar {
+    width: min(360px, 100%); height: 66px; display: flex; align-items: stretch;
+    border: 1px solid #000; border-radius: 10px; overflow: hidden; background: #fff;
+    touch-action: none; -webkit-touch-callout: none;
+  }
+  #zoombar[hidden] { display: none; }
+  #zoombar .cap {
+    flex: 0 0 22%; display: flex; align-items: center; justify-content: center;
+    font-size: 34px; color: #fff; background: var(--green); transition: background .1s;
+  }
+  #zoombar .cap.minus { border-right: 1px solid var(--green-dark); }
+  #zoombar .cap.plus { border-left: 1px solid var(--green-dark); }
+  #zoombar .cap.on { background: var(--green-dark); }
+  #zoombar .track {
+    flex: 1; position: relative;
+    background:
+      repeating-linear-gradient(90deg, transparent 0 13px, #c9dccf 13px 14px) center / 100% 40% no-repeat,
+      #f3f8f5;
+  }
+  #zoombar .knob {
+    position: absolute; top: 50%; left: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px;
+    border-radius: 50%; background: #fff; border: 3px solid var(--green);
+    box-shadow: 0 1px 4px rgba(0,0,0,.2); transition: transform .25s cubic-bezier(.3,1.4,.5,1);
+  }
+  #zoombar.drag .knob { transition: none; }
 </style>
 </head>
 <body>
@@ -62,6 +90,13 @@
     <button id="recenter" type="button" class="go" hidden>Recenter</button>
     <button id="pause" type="button" hidden>Pause</button>
   </main>
+  <footer>
+    <div id="zoombar" role="slider" aria-label="Zoom: drag right to zoom in, left to zoom out" hidden>
+      <div class="cap minus" aria-hidden="true">&minus;</div>
+      <div class="track"><div class="knob"></div></div>
+      <div class="cap plus" aria-hidden="true">+</div>
+    </div>
+  </footer>
 
 <script>
 (function () {
@@ -155,8 +190,90 @@
   function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
 
   function showControls(on) {
-    recBtn.hidden = !on; pauseBtn.hidden = !on; startBtn.hidden = on;
+    recBtn.hidden = !on; pauseBtn.hidden = !on; startBtn.hidden = on; zoomBar.hidden = !on;
   }
+
+  // ---- Zoom bar ----
+  // Middle: the knob follows your thumb; moving right zooms in, left zooms out (fine).
+  // Ends: while your thumb is on + or -, it keeps zooming that way, speeding up the longer you hold.
+  var zoomBar = $("zoombar"), knob = zoomBar.querySelector(".knob"), track = zoomBar.querySelector(".track");
+  var capMinus = zoomBar.querySelector(".minus"), capPlus = zoomBar.querySelector(".plus");
+  var DRAG_PER_PX = Math.log(1.2) / 120;   // 120px of drag = 20% zoom
+  var HOLD_START = Math.log(1.4), HOLD_MAX = Math.log(3.5), HOLD_RAMP = 1.5; // per second
+  var zPointer = null, zLastX = 0, zSide = 0, zHoldMs = 0, zLastT = 0, zLoop = 0, zPending = 0, zFlush = 0;
+
+  function zoomBy(lg) {
+    zPending += lg;
+    if (!zFlush) zFlush = setTimeout(flushZoom, SEND_MS);
+  }
+  function flushZoom() {
+    zFlush = 0;
+    if (!zPending) return;
+    if (live()) send({ t: "zoom", f: Math.round(Math.exp(zPending) * 1e5) / 1e5 });
+    zPending = 0;
+  }
+
+  function sideAt(x) {
+    if (x < capMinus.getBoundingClientRect().right) return -1;
+    if (x > capPlus.getBoundingClientRect().left) return 1;
+    return 0;
+  }
+  function placeKnob(x) {
+    var t = track.getBoundingClientRect(), half = t.width / 2 - 20;
+    var off = Math.max(-half, Math.min(half, x - (t.left + t.width / 2)));
+    knob.style.transform = "translateX(" + off + "px)";
+  }
+  function setSide(side) {
+    if (side === zSide) return;
+    if (side && navigator.vibrate) navigator.vibrate(8);
+    zSide = side; zHoldMs = 0;
+    capMinus.classList.toggle("on", side < 0);
+    capPlus.classList.toggle("on", side > 0);
+    if (side) zoomBy(side * 0.03); // a quick tap on an end still nudges
+  }
+  function holdLoop(t) {
+    zLoop = 0;
+    if (zPointer === null) return;
+    var dt = zLastT ? Math.min(0.1, (t - zLastT) / 1000) : 0;
+    zLastT = t;
+    if (zSide) {
+      zHoldMs += dt * 1000;
+      var k = Math.min(1, zHoldMs / 1000 / HOLD_RAMP);
+      zoomBy(zSide * (HOLD_START + (HOLD_MAX - HOLD_START) * k) * dt);
+    }
+    zLoop = requestAnimationFrame(holdLoop);
+  }
+
+  zoomBar.addEventListener("pointerdown", function (e) {
+    if (zPointer !== null) return;
+    e.preventDefault();
+    zPointer = e.pointerId; zLastX = e.clientX; zLastT = 0;
+    try { zoomBar.setPointerCapture(e.pointerId); } catch (err) {}
+    zoomBar.classList.add("drag");
+    placeKnob(e.clientX);
+    setSide(sideAt(e.clientX));
+    if (!zLoop) zLoop = requestAnimationFrame(holdLoop);
+  });
+  zoomBar.addEventListener("pointermove", function (e) {
+    if (e.pointerId !== zPointer) return;
+    var side = sideAt(e.clientX);
+    if (!side && !zSide) zoomBy((e.clientX - zLastX) * DRAG_PER_PX);
+    setSide(side);
+    zLastX = e.clientX;
+    placeKnob(e.clientX);
+  });
+  function zoomEnd(e) {
+    if (e.pointerId !== zPointer) return;
+    zPointer = null;
+    setSide(0);
+    zoomBar.classList.remove("drag");
+    knob.style.transform = ""; // spring back to the middle
+    if (zLoop) { cancelAnimationFrame(zLoop); zLoop = 0; }
+    flushZoom();
+  }
+  zoomBar.addEventListener("pointerup", zoomEnd);
+  zoomBar.addEventListener("pointercancel", zoomEnd);
+  zoomBar.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
   function connect() {
     wantOpen = true;

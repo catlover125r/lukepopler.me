@@ -8,7 +8,12 @@
   <link rel="stylesheet" href="../style.css">
   <style>
     h3 { font-size: 1.1em; font-weight: normal; margin: 1.6em 0 0.3em; }
-    .reflection { margin-top: 0; }
+    .reflection { margin: 0 0 0.6em; }
+    .reflection summary { color: #777; font-size: 0.85em; cursor: pointer; list-style: none; }
+    .reflection summary::-webkit-details-marker { display: none; }
+    .reflection summary::before { content: "Show Reflection"; }
+    .reflection[open] summary::before { content: "Hide Reflection"; }
+    .reflection p { margin-top: 0.4em; }
     .reflection-title { font-style: italic; }
   </style>
 </head>
@@ -27,37 +32,37 @@
       <hr>
 
       <h3><a href="j1-math-autobiography.pdf" target="_blank" rel="noopener">J1: Math Autobiography</a></h3>
-      <p class="reflection"><span class="reflection-title">Reflection.</span> Writing this made me notice that I have always learned math best visually, from block combinations in kindergarten to rewriting problems on Mr. Y's whiteboards. That strength matters a lot in this class, where most problems get easier once I can picture them in 3D.</p>
+      <details class="reflection"><summary></summary><p><span class="reflection-title">Reflection.</span> Writing this made me notice that I have always learned math best visually, from block combinations in kindergarten to rewriting problems on Mr. Y's whiteboards. That strength matters a lot in this class, where most problems get easier once I can picture them in 3D.</p></details>
 
       <h3><a href="lines-and-planes.pdf" target="_blank" rel="noopener">J3: Class Special Activity (Lines and Planes)</a></h3>
-      <p class="reflection"><span class="reflection-title">Reflection.</span> Travis and I worked each example by hand and then built it in CalcPlot3D. Animating a point along a line showed me what the parameter t actually does, and graphing pairs of lines made it easy to tell parallel, intersecting, and skew lines apart.</p>
+      <details class="reflection"><summary></summary><p><span class="reflection-title">Reflection.</span> Travis and I worked each example by hand and then built it in CalcPlot3D. Animating a point along a line showed me what the parameter t actually does, and graphing pairs of lines made it easy to tell parallel, intersecting, and skew lines apart.</p></details>
 
       <h3><a href="j8-tangplane.pdf" target="_blank" rel="noopener">J8: Tangent Plane</a></h3>
-      <p class="reflection"><span class="reflection-title">Reflection.</span> I found the tangent plane to z = 1 + x² − y² at (1, 1, 1) by crossing the tangent vectors of two curves on the surface. This showed me where the tangent plane formula comes from, since the cross product gives the same normal as the partial derivatives.</p>
+      <details class="reflection"><summary></summary><p><span class="reflection-title">Reflection.</span> I found the tangent plane to z = 1 + x² − y² at (1, 1, 1) by crossing the tangent vectors of two curves on the surface. This showed me where the tangent plane formula comes from, since the cross product gives the same normal as the partial derivatives.</p></details>
 
       <h3><a href="https://www.desmos.com/3d/xqnipsjh8b" target="_blank" rel="noopener">J11: Parametric Surfaces (Desmos)</a></h3>
-      <p class="reflection"><span class="reflection-title">Reflection.</span> I parametrized planes, a paraboloid, a cone, a sphere, cylinders, and disks in Desmos 3D. Doing the same surface as a graph, in cylindrical, and in spherical coordinates showed me that the best parametrization is usually the one that matches the surface's symmetry.</p>
+      <details class="reflection"><summary></summary><p><span class="reflection-title">Reflection.</span> I parametrized planes, a paraboloid, a cone, a sphere, cylinders, and disks in Desmos 3D. Doing the same surface as a graph, in cylindrical, and in spherical coordinates showed me that the best parametrization is usually the one that matches the surface's symmetry.</p></details>
 
       <h2>Video Assignments</h2>
       <hr>
 
       <h3><a href="https://youtu.be/OAn5VVRBqoI" target="_blank" rel="noopener">V7: Stokes' Theorem and the Divergence Theorem</a></h3>
-      <p class="reflection"><span class="reflection-title">Reflection.</span> Stokes' Theorem let me skip five surface integrals over the open cube and integrate over the flat bottom square instead, which gave −27/2. With the Divergence Theorem, the flux through a closed cylinder became one triple integral, 972π, instead of three separate surfaces.</p>
+      <details class="reflection"><summary></summary><p><span class="reflection-title">Reflection.</span> Stokes' Theorem let me skip five surface integrals over the open cube and integrate over the flat bottom square instead, which gave −27/2. With the Divergence Theorem, the flux through a closed cylinder became one triple integral, 972π, instead of three separate surfaces.</p></details>
 
       <h3><a href="https://youtu.be/VKbbpHcm5lg" target="_blank" rel="noopener">V6: Fundamental Theorem of Line Integrals and Green's Theorem</a></h3>
-      <p class="reflection"><span class="reflection-title">Reflection.</span> I did the same line integral directly and with a potential function, and both gave −68, which showed me how much work the Fundamental Theorem saves. For Green's Theorem, the integral turned into the area under a parabola, but I had to notice the curve was clockwise and flip the sign.</p>
+      <details class="reflection"><summary></summary><p><span class="reflection-title">Reflection.</span> I did the same line integral directly and with a potential function, and both gave −68, which showed me how much work the Fundamental Theorem saves. For Green's Theorem, the integral turned into the area under a parabola, but I had to notice the curve was clockwise and flip the sign.</p></details>
 
       <h3><a href="https://youtu.be/jFJ8o4O5UEE" target="_blank" rel="noopener">V4: Ants</a></h3>
-      <p class="reflection"><span class="reflection-title">Reflection.</span> I animated the surface with its tangent plane, normal line, and gradient at the ant's point. Seeing all of them together made it clear how the gradient, which lives in the xy-plane, connects to the plane and line that live on the surface.</p>
+      <details class="reflection"><summary></summary><p><span class="reflection-title">Reflection.</span> I animated the surface with its tangent plane, normal line, and gradient at the ant's point. Seeing all of them together made it clear how the gradient, which lives in the xy-plane, connects to the plane and line that live on the surface.</p></details>
 
       <h3><a href="https://youtu.be/96i0gO74W3Y" target="_blank" rel="noopener">V2: Lines and Planes</a></h3>
-      <p class="reflection"><span class="reflection-title">Reflection.</span> I made up two skew lines, showed they were neither parallel nor intersecting, and found the distance between them. The point-to-line distance formula turned the problem into one cross product.</p>
+      <details class="reflection"><summary></summary><p><span class="reflection-title">Reflection.</span> I made up two skew lines, showed they were neither parallel nor intersecting, and found the distance between them. The point-to-line distance formula turned the problem into one cross product.</p></details>
 
       <h3><a href="https://youtu.be/UXVtxC4Bo3g" target="_blank" rel="noopener">V1: Parametric and Polar Equations</a></h3>
-      <p class="reflection"><span class="reflection-title">Reflection.</span> Explaining HW 1.2 #5 and 1.4 #7 out loud made me use the right vocabulary instead of just doing the steps. Graphing them in Desmos let me check that my curves matched my algebra.</p>
+      <details class="reflection"><summary></summary><p><span class="reflection-title">Reflection.</span> Explaining HW 1.2 #5 and 1.4 #7 out loud made me use the right vocabulary instead of just doing the steps. Graphing them in Desmos let me check that my curves matched my algebra.</p></details>
 
       <h3><a href="https://youtu.be/YbOI_nAIp6U" target="_blank" rel="noopener">V0: Prerequisites</a></h3>
-      <p class="reflection"><span class="reflection-title">Reflection.</span> Working through Quiz 0 on camera was a review of the material this course builds on. It also got me used to explaining every step out loud, which every video after this one required.</p>
+      <details class="reflection"><summary></summary><p><span class="reflection-title">Reflection.</span> Working through Quiz 0 on camera was a review of the material this course builds on. It also got me used to explaining every step out loud, which every video after this one required.</p></details>
 
       <h2>Practice</h2>
       <hr>

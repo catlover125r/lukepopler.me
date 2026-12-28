@@ -6,7 +6,7 @@
   <title>RunScore</title>
   <link rel="icon" type="image/png" href="logo-lightmode.png" media="(prefers-color-scheme: light)">
   <link rel="icon" type="image/png" href="logo-darkmode.png" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="A county-level index measuring running activity and infrastructure across all 3,143 U.S. counties.">
+  <meta name="description" content="A county-level index of how well U.S. counties are equipped for exercise. Corrected December 2026.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,300;1,6..72,400;1,6..72,500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
@@ -897,7 +897,7 @@
   <a href="#method" onclick="closeSidebar()">Method</a>
   <div class="sidebar-actions">
     <a href="RunScore_Paper_Popler_2026.pdf" target="_blank">Paper ↗</a>
-    <a href="data/processed/master_county.csv" download="RunScore_county_data.csv">Data ↓</a>
+    <a href="data/corrected_scores.csv" download="RunScore_corrected.csv">Data ↓</a>
   </div>
 </div>
 
@@ -927,7 +927,7 @@
     </div>
     <div class="nav-right">
       <a href="RunScore_Paper_Popler_2026.pdf" target="_blank">Paper ↗</a>
-      <a href="data/processed/master_county.csv" download="RunScore_county_data.csv">Data ↓</a>
+      <a href="data/corrected_scores.csv" download="RunScore_corrected.csv">Data ↓</a>
     </div>
     <button class="hamburger" id="hamburger" aria-label="Menu">
       <span></span><span></span><span></span>
@@ -942,292 +942,254 @@
     <div class="hero-left">
       <div class="hero-wordmark">RunScore</div>
       <div class="score-pill">
-        All 3,143 U.S. counties ranked
+        3,141 U.S. counties ranked
       </div>
       <div class="hero-sub">
-        A county-level index of running culture and physical activity infrastructure.<br>
-        <strong>Luke Popler</strong> · Sequoia High School · April 2026
-      </div>
-      <div class="intro-text" style="margin-top:20px;">
-        <p>
-          A score from 0 to 100 for every U.S. county — measuring <strong>running culture</strong>: races, activity levels, walkability, and fitness infrastructure.
-        </p>
+        A county-level index of activity, races, exercise access, gyms and walkability.<br>
+        <strong>Luke Popler</strong> · Sequoia High School · Corrected December 2026
       </div>
     </div>
 
     <div class="hero-right">
       <div class="intro-text">
         <p>
-          Communities that run live longer, stay healthier, and hold their home values better. A 10-point RunScore advantage predicts <strong>$7,885 more in median home value</strong>, even after controlling for income.
+          Counties with high scores tend to have longer lives and more expensive homes. They also tend to have more college graduates, and once that and a few other basics are taken into account, <strong>the score adds little</strong>.
         </p>
       </div>
     </div>
   </div>
 
-  <!-- ─── Geography: map LEFT, text RIGHT ─── -->
+  <!-- ─── Correction ─── -->
+  <section id="correction" style="padding-top:0;">
+    <div class="card bg-cream">
+      <div class="card-label">Correction · December 2026</div>
+      <div class="card-body">
+        <div class="card-title">This replaces the April 2026 version, which was wrong in several places</div>
+        <div class="card-text">The April data gave no gyms to 133 counties, including Los Angeles and San Francisco, and put many races in the wrong county. The April paper also said RunScore predicts home-value growth and measures running culture. Neither claim held up. The scores, charts and paper here are the corrected ones. <a href="RunScore_Paper_Popler_2026.pdf" target="_blank" style="text-decoration:underline;">Read the paper</a> or <a href="https://github.com/catlover125r/runScore/blob/main/CHANGES.md" target="_blank" style="text-decoration:underline;">see what changed</a>.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── Geography ─── -->
   <section id="geography">
     <div class="feature">
       <div class="feat-img">
-        <img src="figures/fig4_runscore_map.png" alt="RunScore National Map">
+        <img src="figures/map.png" alt="Map of the corrected RunScore for U.S. counties. Darker counties score higher.">
       </div>
       <div class="card">
         <div class="card-label">Geography · National Distribution</div>
         <div class="card-body">
-          <div class="card-title">Running culture has a geography — and it is not random</div>
-          <div class="card-text">High-RunScore counties cluster in the <strong style="font-weight:500;color:var(--ink);">Northeast</strong>, <strong style="font-weight:500;color:var(--ink);">Mountain West</strong>, and Pacific Northwest. Low-RunScore counties concentrate in the rural Deep South and Great Plains.</div>
+          <div class="card-title">Exercise access has a geography</div>
+          <div class="card-text">High scores cluster in the <strong style="font-weight:500;color:var(--ink);">Northeast</strong>, the <strong style="font-weight:500;color:var(--ink);">Mountain West</strong> and the Pacific Northwest. Low scores are common in the rural Deep South.</div>
           <div class="card-detail">
           <hr class="divider">
-          <div class="card-text">Physical inactivity in the lowest-RunScore counties often exceeds 45–60%. Zero organized races. Near-zero walkability.</div>
+          <div class="card-text">A score of 50 is the middle county. In the lowest-scoring tenth of counties, a typical 35% of adults are inactive (a CDC estimate). In the highest tenth it is about 21%.</div>
           <hr class="divider">
-          <div class="card-text">Every county gets a score from 0 to 100. A score of 50 is exactly average. The map makes the pattern impossible to miss — running culture isn't spread evenly. It clusters. It has neighbors.</div>
+          <div class="card-text">Don't read the score too finely. With different weights for the five parts, a typical county could move by about 30 points.</div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Stat cards -->
     <div class="stat-row c3" style="margin-top:var(--gap);">
       <div class="card">
-        <div class="card-label">Coverage</div>
+        <div class="card-label">Is it a running score?</div>
         <div class="stat-body">
-          <div class="badge b-teal">FULL NATIONAL</div>
-          <div class="stat-num">3,143</div>
-          <div class="stat-note">U.S. counties scored<br>all 50 states · all urbanicity levels</div>
+          <div class="badge b-gray">NOT REALLY</div>
+          <div class="stat-num">1 of 5</div>
+          <div class="stat-note">parts is about running<br>races listed per resident</div>
         </div>
       </div>
-      <div class="card bg-sage">
+      <div class="card">
         <div class="card-label">Home Values</div>
         <div class="stat-body">
-          <div class="badge b-green">STRONG LINK</div>
-          <div class="stat-num">+$7,885</div>
-          <div class="stat-note">extra home value per 10-point RunScore gain<br>even after accounting for income</div>
+          <div class="badge b-gray">NO CLEAR LINK</div>
+          <div class="stat-num">≈ 0</div>
+          <div class="stat-note">difference per 10 points between counties alike<br>in income, education, age and density</div>
         </div>
       </div>
-      <div class="card bg-blush">
-        <div class="card-label">Diabetes</div>
+      <div class="card">
+        <div class="card-label">Future Growth</div>
         <div class="stat-body">
-          <div class="badge b-red">STRONG LINK</div>
-          <div class="stat-num">−1.5 pts</div>
-          <div class="stat-note">fewer adults with diabetes per 50-point RunScore gain<br>the strongest health signal in the study</div>
+          <div class="badge b-gray">NOT SHOWN</div>
+          <div class="stat-num">0 of 2</div>
+          <div class="stat-note">forward tests passed<br>using scores built from older data, without races</div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ─── Health: 4 individual charts ─── -->
+  <!-- ─── Health ─── -->
   <section id="health">
 
-    <!-- 1 · Obesity — chart LEFT, text RIGHT -->
-    <div class="feature" id="health-obesity">
+    <div class="feature" id="health-lifeexp">
       <div class="feat-img">
-        <img src="figures/fig_health_obesity.png" alt="RunScore vs. Obesity Rate">
-      </div>
-      <div class="card">
-        <div class="card-body">
-          <div class="chart-compare">Obesity Rate</div>
-          <div class="chart-stat-label">Health &nbsp;·&nbsp; Spearman r = −0.570 &nbsp;·&nbsp; p &lt; 0.001</div>
-          <div class="card-title" style="font-size:13px;font-weight:400;color:var(--ink-2);margin-bottom:10px;">Higher RunScore communities carry less obesity</div>
-          <div class="card-text">High-RunScore counties consistently have lower obesity — even at the same income level.</div>
-          <div class="card-detail">
-          <hr class="divider">
-          <div class="card-text">About 42% of American adults are obese, but that number isn't the same everywhere. In a county of 25,000 adults, moving from a low to a high RunScore is associated with roughly <strong style="font-weight:500;color:var(--ink);">675 fewer people with obesity</strong>.</div>
-          <hr class="divider">
-          <div class="card-text">Wealth isn't the whole story. RunScore picks up something money alone doesn't buy: a culture where moving is normal, infrastructure exists, and neighbors set the pace.</div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 2 · Diabetes — text LEFT, chart RIGHT -->
-    <div class="feature flip" id="health-diabetes" style="margin-top:var(--gap);">
-      <div class="feat-img">
-        <img src="figures/fig_health_diabetes.png" alt="RunScore vs. Diabetes Rate">
-      </div>
-      <div class="card">
-        <div class="card-body">
-          <div class="chart-compare">Diabetes Rate</div>
-          <div class="chart-stat-label">Health &nbsp;·&nbsp; Spearman r = −0.676 &nbsp;·&nbsp; p &lt; 0.001</div>
-          <div class="card-title" style="font-size:13px;font-weight:400;color:var(--ink-2);margin-bottom:10px;">The strongest health signal in the study</div>
-          <div class="card-text">The strongest health signal in this study. <strong style="font-weight:500;color:var(--ink);">1 in 5</strong> adults in the lowest-RunScore counties has diabetes. In Jackson Hole — <strong style="font-weight:500;color:var(--ink);">1 in 11</strong>.</div>
-          <div class="card-detail">
-          <hr class="divider">
-          <div class="card-text">Of all health outcomes studied, diabetes tracks most closely with RunScore — because diabetes is deeply tied to inactivity, and running culture directly measures how active a community actually is.</div>
-          <hr class="divider">
-          <div class="card-text">The gap shows up at every income level. Rich counties with low RunScores still have worse diabetes outcomes than middle-income counties with high RunScores.</div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 3 · Life Expectancy — chart LEFT, text RIGHT -->
-    <div class="feature" id="health-lifeexp" style="margin-top:var(--gap);">
-      <div class="feat-img">
-        <img src="figures/fig_health_lifeexp.png" alt="RunScore vs. Life Expectancy">
+        <img src="figures/fig_health_lifeexp.png" alt="Corrected RunScore against life expectancy">
       </div>
       <div class="card">
         <div class="card-body">
           <div class="chart-compare">Life Expectancy</div>
-          <div class="chart-stat-label">Health &nbsp;·&nbsp; Spearman r = +0.582 &nbsp;·&nbsp; p &lt; 0.001</div>
-          <div class="card-title" style="font-size:13px;font-weight:400;color:var(--ink-2);margin-bottom:10px;">People live longer in high-RunScore counties</div>
-          <div class="card-text">Teton County, WY: <strong style="font-weight:500;color:var(--ink);">87.6 years</strong>. Oglala Lakota, SD: <strong style="font-weight:500;color:var(--ink);">56.9 years</strong>. A 30-year gap — visible in a single number.</div>
+          <div class="chart-stat-label">Health &nbsp;·&nbsp; Spearman r = 0.58 &nbsp;·&nbsp; from death records</div>
+          <div class="card-title" style="font-size:13px;font-weight:400;color:var(--ink-2);margin-bottom:10px;">People live longer in high-scoring counties</div>
+          <div class="card-text">But counties with similar education, age, race and insurance differ little by score.</div>
           <div class="card-detail">
           <hr class="divider">
-          <div class="card-text">Life expectancy is the bottom line — how long do people actually live here? High-RunScore counties consistently come out ahead, even after accounting for income and urbanicity.</div>
-          <hr class="divider">
-          <div class="card-text">This 30-year gap is not caused by running. But it is measured by RunScore — and RunScore is a way to see that dimension of community wellbeing at national scale.</div>
+          <div class="card-text">With those taken into account, 10 more points go with 0.04 fewer years, and the range (−0.10 to 0.01) includes zero.</div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- 4 · Fair/Poor Health — text LEFT, chart RIGHT -->
+    <div class="feature flip" id="health-obesity" style="margin-top:var(--gap);">
+      <div class="feat-img">
+        <img src="figures/fig_health_obesity.png" alt="Corrected RunScore against the CDC estimate of obesity">
+      </div>
+      <div class="card">
+        <div class="card-body">
+          <div class="chart-compare">Obesity Rate</div>
+          <div class="chart-stat-label">Health &nbsp;·&nbsp; Spearman r = −0.55 &nbsp;·&nbsp; CDC model estimate</div>
+          <div class="card-title" style="font-size:13px;font-weight:400;color:var(--ink-2);margin-bottom:10px;">Lower estimated obesity, but partly circular</div>
+          <div class="card-text">The score includes CDC's estimate of inactivity. CDC estimates obesity with the same kind of model, so the two are bound to agree in part.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="feature" id="health-diabetes" style="margin-top:var(--gap);">
+      <div class="feat-img">
+        <img src="figures/fig_health_diabetes.png" alt="Corrected RunScore against the CDC estimate of diabetes">
+      </div>
+      <div class="card">
+        <div class="card-body">
+          <div class="chart-compare">Diabetes Rate</div>
+          <div class="chart-stat-label">Health &nbsp;·&nbsp; Spearman r = −0.69 &nbsp;·&nbsp; CDC model estimate</div>
+          <div class="card-title" style="font-size:13px;font-weight:400;color:var(--ink-2);margin-bottom:10px;">Part of this link is built in</div>
+          <div class="card-text">In the lowest-scoring tenth of counties, CDC estimates that about <strong style="font-weight:500;color:var(--ink);">1 in 6</strong> adults has diabetes. In the highest tenth it is about <strong style="font-weight:500;color:var(--ink);">1 in 10</strong>.</div>
+          <div class="card-detail">
+          <hr class="divider">
+          <div class="card-text">Without the inactivity part of the score, the correlation falls from −0.69 to −0.55.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div class="feature flip" id="health-fairpoor" style="margin-top:var(--gap);">
       <div class="feat-img">
-        <img src="figures/fig_health_fairpoor.png" alt="RunScore vs. Fair/Poor Health">
+        <img src="figures/fig_health_fairpoor.png" alt="Corrected RunScore against the CDC estimate of fair or poor health">
       </div>
       <div class="card">
         <div class="card-body">
           <div class="chart-compare">Fair / Poor Health</div>
-          <div class="chart-stat-label">Health &nbsp;·&nbsp; Spearman r = −0.673 &nbsp;·&nbsp; p &lt; 0.001</div>
-          <div class="card-title" style="font-size:13px;font-weight:400;color:var(--ink-2);margin-bottom:10px;">How communities feel about their own health</div>
-          <div class="card-text">In low-RunScore counties, nearly <strong style="font-weight:500;color:var(--ink);">1 in 3 adults</strong> rates their health as fair or poor. In high-RunScore communities, below 1 in 10.</div>
-          <div class="card-detail">
-          <hr class="divider">
-          <div class="card-text">Self-reported health is one of the most reliable predictors of how long someone will live — sometimes more accurate than lab results. A community where people feel healthy is a community where they actually are.</div>
-          <hr class="divider">
-          <div class="card-text">Buyers choosing a community are implicitly choosing a health culture. RunScore makes that culture visible and comparable across all 3,143 U.S. counties.</div>
-          </div>
+          <div class="chart-stat-label">Health &nbsp;·&nbsp; Spearman r = −0.68 &nbsp;·&nbsp; CDC model estimate</div>
+          <div class="card-title" style="font-size:13px;font-weight:400;color:var(--ink-2);margin-bottom:10px;">How people rate their own health</div>
+          <div class="card-text">In the lowest-scoring tenth of counties, a typical <strong style="font-weight:500;color:var(--ink);">28%</strong> of adults rate their health as fair or poor. In the highest tenth it is about 17%. This is also a CDC estimate, with the same caution.</div>
         </div>
       </div>
     </div>
 
   </section>
 
-  <!-- ─── Real Estate: text LEFT, chart RIGHT ─── -->
+  <!-- ─── Real Estate ─── -->
   <section id="realestate">
     <div class="feature flip">
       <div class="feat-img">
-        <img src="figures/fig1_runscore_vs_homevalue.png" alt="RunScore vs. Home Value">
+        <img src="figures/fig_home_value.png" alt="Corrected RunScore against typical home value">
       </div>
       <div class="card">
         <div class="card-label">Findings · Real Estate</div>
         <div class="card-body">
-          <div class="card-title">Homes are worth more in high-RunScore counties — even when income is the same</div>
-          <div class="card-text">Every 10-point RunScore increase predicts <strong style="font-weight:500;color:var(--ink);">$7,885 more in home value</strong> — even comparing counties at the same income level.</div>
+          <div class="card-title">Homes cost more in high-scoring counties, but the score isn't the reason to expect it</div>
+          <div class="card-text">The gap closes when you compare counties with similar income, education, age and density. The share of adults with a college degree does better on its own.</div>
           <div class="card-detail">
           <hr class="divider">
-          <div class="card-text">Two counties. Same median income. The one with the higher RunScore has significantly more valuable homes. Go up 50 points — from a car-dependent suburb to a walkable outdoor town — and that gap grows to over <strong style="font-weight:500;color:var(--ink);">$42,000</strong>.</div>
-          <hr class="divider">
-          <div class="card-text">The effect is <em>strongest in rural areas</em> — exactly where real estate platforms have the least lifestyle data. In small towns, RunScore does the most work.</div>
+          <div class="card-text">The April site said 10 points were worth $7,885. That sum was calculated correctly, but it left out education and how urban a county is.</div>
           </div>
         </div>
       </div>
     </div>
 
     <div class="stat-row c2" style="margin-top:var(--gap);">
-      <div class="card bg-cream">
-        <div class="card-label">5-Year Appreciation Signal</div>
-        <div class="stat-body">
-          <div class="badge b-orange">LEADING INDICATOR</div>
-          <div class="stat-num">+0.9 pts</div>
-          <div class="stat-note">home value growth over 5 years per 10-point RunScore gain<br>Strikingly, income barely predicts appreciation — but RunScore does</div>
+      <div class="card">
+        <div class="card-label">Does it predict growth?</div>
+        <div class="card-body">
+          <div class="card-title">Not shown</div>
+          <div class="card-text">Scores built only from older data had no detectable link with home-value growth over the next five years. The rules were written down before the test. It could still have missed a small effect.</div>
         </div>
       </div>
-      <div class="card bg-sky">
-        <div class="card-label">Rural Advantage</div>
-        <div class="stat-body">
-          <div class="badge b-blue">NON-METRO COUNTIES</div>
-          <div class="stat-num">+0.37%</div>
-          <div class="stat-note">home value gain per RunScore point in small towns and rural areas<br>vs. cities — RunScore matters most where other lifestyle data runs out</div>
+      <div class="card">
+        <div class="card-label">Open question</div>
+        <div class="card-body">
+          <div class="card-title">Races and home values</div>
+          <div class="card-text">Among similar counties, those with more races per person gained more in five-year periods ending after May 2018, but not in earlier ones. This was found by looking back, so it is a lead and not a result. A <a href="https://github.com/catlover125r/runScore/blob/main/PREREGISTRATION_3.md" target="_blank" style="text-decoration:underline;">test for 2031</a> is written down.</div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ─── Communities: text LEFT, chart RIGHT ─── -->
+  <!-- ─── Communities ─── -->
   <section id="communities">
-    <div class="feature flip">
-      <div class="feat-img">
-        <img src="figures/fig3_deepdive_comparison.png" alt="Community Deep Dive">
-      </div>
+    <div class="stat-row c2">
       <div class="card">
-        <div class="card-label">Community Profiles · Deep Dive</div>
-        <div class="card-body">
-          <div class="card-title">The gap between extremes</div>
-          <div class="card-text"><strong style="font-weight:500;color:var(--ink);">Teton County, WY</strong> — RunScore 99.8. Life expectancy 87.6 yrs. Home values $2.1M.</div>
-          <hr class="divider">
-          <div class="card-text"><strong style="font-weight:500;color:var(--ink);">Oglala Lakota, SD</strong> — RunScore 0.2. Life expectancy 56.9 yrs. Zero organized races.</div>
-          <div class="card-detail">
-          <hr class="divider">
-          <div class="card-text">The 30-year gap in life expectancy between these two counties isn't explained by running alone. But running culture is one measurable dimension of what separates them — and RunScore puts a number on it for all 3,143 U.S. counties.</div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="stat-row c2" style="margin-top:var(--gap);">
-      <div class="card">
-        <div class="card-label">Rankings · Highest RunScore</div>
+        <div class="card-label">Counties over 50,000 people · Highest</div>
         <div class="card-body">
           <div class="card-title" style="margin-bottom:10px;">Top counties</div>
           <div class="county-row">
-            <div><div class="county-name">Nantucket, MA</div><div class="county-sub">$3,029,344 · 17.2% inactive</div></div>
-            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:100%"></div></div><div class="score-val">99.9</div></div>
+            <div><div class="county-name">Missoula, MT</div><div class="county-sub">16.5% inactive · 46% with a college degree</div></div>
+            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:100%"></div></div><div class="score-val">99.8</div></div>
           </div>
           <div class="county-row">
-            <div><div class="county-name">Teton, WY (Jackson Hole)</div><div class="county-sub">$2,147,757 · +67.5% 5yr</div></div>
-            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:99%"></div></div><div class="score-val">99.8</div></div>
+            <div><div class="county-name">Gallatin, MT</div><div class="county-sub">13.9% inactive · 53% with a college degree</div></div>
+            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:100%"></div></div><div class="score-val">99.8</div></div>
           </div>
           <div class="county-row">
-            <div><div class="county-name">New York, NY (Manhattan)</div><div class="county-sub">$1,217,413 · 20.4% inactive</div></div>
-            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:99%"></div></div><div class="score-val">99.8</div></div>
+            <div><div class="county-name">Bristol, RI</div><div class="county-sub">18.8% inactive · 52% with a college degree</div></div>
+            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:100%"></div></div><div class="score-val">99.7</div></div>
           </div>
           <div class="county-row">
-            <div><div class="county-name">Gallatin, MT (Bozeman)</div><div class="county-sub">$689,955 · +31.8% 5yr</div></div>
-            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:99%"></div></div><div class="score-val">99.5</div></div>
+            <div><div class="county-name">Boulder, CO</div><div class="county-sub">12.1% inactive · 64% with a college degree</div></div>
+            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:100%"></div></div><div class="score-val">99.6</div></div>
           </div>
           <div class="county-row">
-            <div><div class="county-name">Missoula, MT</div><div class="county-sub">$559,508 · income $72k</div></div>
-            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:99%"></div></div><div class="score-val">99.5</div></div>
+            <div><div class="county-name">Chittenden, VT</div><div class="county-sub">14.1% inactive · 56% with a college degree</div></div>
+            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:100%"></div></div><div class="score-val">99.6</div></div>
           </div>
           <div class="county-row">
-            <div><div class="county-name">King, WA (Seattle)</div><div class="county-sub">13.9% inactive · 6.5 races/100k</div></div>
-            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:99%"></div></div><div class="score-val">99.5</div></div>
+            <div><div class="county-name">Washington, RI</div><div class="county-sub">17.8% inactive · 50% with a college degree</div></div>
+            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:100%"></div></div><div class="score-val">99.6</div></div>
           </div>
         </div>
       </div>
       <div class="card">
-        <div class="card-label">Rankings · Lowest RunScore</div>
+        <div class="card-label">Counties over 50,000 people · Lowest</div>
         <div class="card-body">
           <div class="card-title" style="margin-bottom:10px;">Bottom counties</div>
           <div class="county-row">
-            <div><div class="county-name">Greene, AL</div><div class="county-sub">44.7% inactive · 0 races</div></div>
-            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:0%"></div></div><div class="score-val">0.0</div></div>
+            <div><div class="county-name">Apache, AZ</div><div class="county-sub">28.7% inactive · 15% with a college degree</div></div>
+            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:6%"></div></div><div class="score-val">5.8</div></div>
           </div>
           <div class="county-row">
-            <div><div class="county-name">Humphreys, MS</div><div class="county-sub">47.9% inactive · $82,469</div></div>
-            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:1%"></div></div><div class="score-val">0.1</div></div>
+            <div><div class="county-name">Polk, TX</div><div class="county-sub">32.4% inactive · 13% with a college degree</div></div>
+            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:8%"></div></div><div class="score-val">7.9</div></div>
           </div>
           <div class="county-row">
-            <div><div class="county-name">Oglala Lakota, SD</div><div class="county-sub">Life exp: 56.9 yrs · 0 races</div></div>
-            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:1%"></div></div><div class="score-val">0.2</div></div>
+            <div><div class="county-name">Liberty, TX</div><div class="county-sub">34.5% inactive · 11% with a college degree</div></div>
+            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:8%"></div></div><div class="score-val">8.4</div></div>
           </div>
           <div class="county-row">
-            <div><div class="county-name">Kenedy, TX</div><div class="county-sub">59.8% inactive · 0 races</div></div>
-            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:1%"></div></div><div class="score-val">0.3</div></div>
+            <div><div class="county-name">Pittsylvania, VA</div><div class="county-sub">33.3% inactive · 15% with a college degree</div></div>
+            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:9%"></div></div><div class="score-val">8.6</div></div>
           </div>
           <div class="county-row">
-            <div><div class="county-name">Wilkinson, MS</div><div class="county-sub">58.2% inactive · 0 races</div></div>
-            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:1%"></div></div><div class="score-val">0.4</div></div>
+            <div><div class="county-name">Robeson, NC</div><div class="county-sub">35.6% inactive · 15% with a college degree</div></div>
+            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:14%"></div></div><div class="score-val">13.7</div></div>
           </div>
           <div class="county-row">
-            <div><div class="county-name">Tensas, LA</div><div class="county-sub">56.9% inactive · 0 races</div></div>
-            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:2%"></div></div><div class="score-val">0.5</div></div>
+            <div><div class="county-name">Starr, TX</div><div class="county-sub">47.0% inactive · 13% with a college degree</div></div>
+            <div class="score-wrap"><div class="score-track"><div class="score-fill" style="width:15%"></div></div><div class="score-val">14.6</div></div>
           </div>
         </div>
       </div>
     </div>
-
+    <p style="font-size:12px;color:var(--ink-2);margin-top:12px;">Small counties are left out because a single race or gym can swing their score. Washington, D.C., is left out because its race count is missing. Inactivity is a CDC estimate.</p>
   </section>
 
   <!-- ─── Method ─── -->
@@ -1236,75 +1198,51 @@
       <div class="method-left">
         <div class="hero-wordmark" style="font-size:48px;">Index<br>Construction</div>
         <div class="hero-sub" style="margin-top:20px;">
-          Five components, one index.<br>
-          All from publicly available,<br>
-          annually updated sources.
+          Five parts, one index.<br>
+          All from public sources.
         </div>
         <div class="intro-text" style="margin-top:24px;">
-          <p>Five data sources. Each one measures a different piece of what it means for a community to have a running culture. We combine them into a single score — 0 to 100 — so every county in America is comparable on one scale.</p>
+          <p>Each part is ranked from 0 to 100 across counties. The ranks are averaged with equal weight, and the average is ranked again. Equal weights are a choice, not a finding.</p>
         </div>
       </div>
       <div class="method-right">
         <ul class="comp-list">
           <li class="comp-item">
             <div>
-              <div class="comp-name">Physical Activity Level</div>
-              <div class="comp-desc">What share of adults in a county never exercise in their free time? We flip the number so a higher score means a more active community.</div>
+              <div class="comp-name">Physical Activity</div>
+              <div class="comp-desc">CDC's estimate of the share of adults with no exercise in the past month, flipped so that higher means more active.</div>
             </div>
-            <div class="comp-src">CDC PLACES 2023</div>
+            <div class="comp-src">CDC PLACES<br>2025 release</div>
           </li>
           <li class="comp-item">
             <div>
-              <div class="comp-name">Race Event Density</div>
-              <div class="comp-desc">How many organized road races, trail runs, and marathons happen in a county relative to its population? People who sign up and show up are the clearest signal of a real running community.</div>
+              <div class="comp-name">Races</div>
+              <div class="comp-desc">Running races listed on RunSignUp per resident. This is the one part about running. The list is incomplete, and some races could only be placed approximately.</div>
             </div>
-            <div class="comp-src">RunSignUp API<br>17,810 events</div>
+            <div class="comp-src">RunSignUp API<br>about 17,500 races</div>
           </li>
           <li class="comp-item">
             <div>
-              <div class="comp-name">Exercise Infrastructure Access</div>
-              <div class="comp-desc">What share of residents actually have a gym, park, or facility nearby to exercise? Access matters — you can't build a habit around something that isn't there.</div>
+              <div class="comp-name">Exercise Access</div>
+              <div class="comp-desc">The share of residents who live near a park or a place to exercise.</div>
             </div>
             <div class="comp-src">County Health Rankings 2025</div>
           </li>
           <li class="comp-item">
             <div>
-              <div class="comp-name">Fitness Facility Density</div>
-              <div class="comp-desc">How many gyms and fitness centers exist per person in the county? More facilities means more options, lower barriers, and a stronger culture of physical activity.</div>
+              <div class="comp-name">Gyms</div>
+              <div class="comp-desc">Fitness and recreation centers per person, from 2016 counts, the latest edition that covers every county.</div>
             </div>
             <div class="comp-src">USDA Food Environment Atlas</div>
           </li>
           <li class="comp-item">
             <div>
-              <div class="comp-name">Neighborhood Walkability</div>
-              <div class="comp-desc">Are the streets safe and connected enough to walk and run outside? The EPA scores every neighborhood in the country — we roll those up to the county level.</div>
+              <div class="comp-name">Walkability</div>
+              <div class="comp-desc">How easy it is to walk to jobs, shops and transit.</div>
             </div>
             <div class="comp-src">EPA National Walkability Index 2021</div>
           </li>
         </ul>
-      </div>
-    </div>
-  </section>
-
-  <!-- ─── Applications ─── -->
-  <section style="padding-bottom:0;">
-    <div class="card">
-      <div class="card-label">Applications · Real Estate Platforms</div>
-      <div class="card-body">
-        <div class="card-title">Built for Zillow-scale integration</div>
-        <div class="card-text">RunScore sits alongside Walk Score and school ratings — capturing the one dimension they don't: whether a community has actually built the conditions for an active lifestyle.</div>
-        <div class="card-detail">
-        <hr class="divider">
-        <div class="card-text">All five components come from publicly available, annually updated datasets. No proprietary data, no licensing fees. A platform could publish RunScore for all 3,143 counties and update it every year as CDC, EPA, and RunSignUp data refresh.</div>
-        </div>
-        <div class="tag-row">
-          <span class="badge b-gray">LISTING BADGE</span>
-          <span class="badge b-gray">SEARCH FILTER</span>
-          <span class="badge b-gray">RELOCATION MATCHING</span>
-          <span class="badge b-gray">APPRECIATION SIGNAL</span>
-          <span class="badge b-gray">ANNUAL UPDATE</span>
-          <span class="badge b-gray">NO PROPRIETARY DATA</span>
-        </div>
       </div>
     </div>
   </section>
@@ -1319,37 +1257,34 @@
       <address>
         Luke Popler<br>
         Sequoia High School<br>
-        Redwood City, California<br>
-        lukepopler@gmail.com
+        Redwood City, California
       </address>
     </div>
     <div class="footer-col">
-      <h4>Publication</h4>
+      <h4>Paper</h4>
       <p>
-        April 2026<br>
-        Submitted for academic publication<br>
-        Full paper and dataset available upon request
+        <a href="RunScore_Paper_Popler_2026.pdf" target="_blank">RunScore, Corrected ↗</a><br>
+        December 2026, replaces April 2026<br>
+        Made with AI help (Claude)<br>
+        Not yet checked by a specialist
       </p>
     </div>
     <div class="footer-col">
       <h4>Data Sources</h4>
       <p>
-        CDC PLACES 2023<br>
-        RunSignUp API · 17,810 races<br>
+        CDC PLACES, 2025 release<br>
+        RunSignUp API<br>
         EPA National Walkability Index<br>
         County Health Rankings 2025<br>
         USDA Food Environment Atlas<br>
-        Zillow ZHVI · Feb 2026
+        Zillow Home Value Index
       </p>
     </div>
     <div class="footer-col">
-      <h4>Keywords</h4>
+      <h4>Downloads</h4>
       <p>
-        Running activity<br>
-        Composite index<br>
-        Real estate · County health<br>
-        Home values · Public health<br>
-        3,143 U.S. counties
+        <a href="data/corrected_scores.csv" download="RunScore_corrected.csv">County scores (CSV) ↓</a><br>
+        <a href="https://github.com/catlover125r/runScore" target="_blank">Code and results ↗</a>
       </p>
     </div>
   </div>

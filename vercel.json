@@ -1,4 +1,16 @@
 {
   "cleanUrls": true,
-  "trailingSlash": true
+  "trailingSlash": true,
+  "redirects": [
+    {
+      "source": "/runscore",
+      "destination": "https://www.runscore.org/",
+      "permanent": false
+    },
+    {
+      "source": "/runscore/:path*",
+      "destination": "https://www.runscore.org/:path*",
+      "permanent": false
+    }
+  ]
 }

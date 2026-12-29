@@ -1,0 +1,1 @@
+Source for /metatool/worker.js. Build: npm i @uswriting/exiftool@1.0.9 pdf-lib@1.17.1 fflate@0.8.4 esbuild, then npx esbuild worker.js --bundle --format=esm --minify --external:node:* --outfile=../../metatool/worker.js. zeroperl.wasm comes from @6over3/zeroperl-ts@1.0.10 dist/esm.

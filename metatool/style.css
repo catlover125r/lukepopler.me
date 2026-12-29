@@ -1,0 +1,17 @@
+body { margin: 48px 0 40px; font-family: Georgia, "Times New Roman", Times, serif; color: #000; background: #fff; }
+.layout { max-width: 640px; margin: 0 auto; padding: 0 20px; }
+h1 { font-size: 2.4em; margin: 0 0 4px; }
+h2 { font-size: 1.1em; margin: 28px 0 4px; }
+hr { margin: 4px 0 12px; border: none; border-top: 1px solid #000; }
+p { margin: 0 0 12px; }
+.drop { display: block; border: 1px dashed #000; padding: 32px 12px; text-align: center; cursor: pointer; }
+.drop.over, .drop:focus-within { border-style: solid; outline: 2px solid #000; }
+.drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.note { font-size: 0.9em; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.95em; }
+td { border-bottom: 1px solid #ccc; padding: 5px 0; vertical-align: top; overflow-wrap: anywhere; }
+td:first-child { width: 42%; padding-right: 10px; }
+.big { font-size: 1.5em; margin: 20px 0 8px; overflow-wrap: anywhere; }
+button, a.button { display: inline-block; font: inherit; color: #000; background: #fff; border: 1px solid #000; padding: 8px 14px; cursor: pointer; text-decoration: none; margin: 0 8px 8px 0; }
+button:hover, a.button:hover { background: #000; color: #fff; }
+a, a:visited { color: #000; }

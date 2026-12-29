@@ -15,3 +15,4 @@ td:first-child { width: 42%; padding-right: 10px; }
 button, a.button { display: inline-block; font: inherit; color: #000; background: #fff; border: 1px solid #000; padding: 8px 14px; cursor: pointer; text-decoration: none; margin: 0 8px 8px 0; }
 button:hover, a.button:hover { background: #000; color: #fff; }
 a, a:visited { color: #000; }
+.drop + .note { margin-top: 8px; }

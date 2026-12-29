@@ -41,8 +41,7 @@ export function jpeg(b) {
     o += 2 + len;
     if (m === 0xe1) { const v = exifOrientation(seg); if (v > 1 && v < 9) orient = v; continue; }
     if (m === 0xe0) continue;
-    if (m === 0xe2 && txt(seg, 4, 11) !== 'ICC_PROFILE') continue;
-    if ((m >= 0xe3 && m <= 0xed) || m === 0xef || m === 0xfe) continue;
+    if ((m >= 0xe2 && m <= 0xed) || m === 0xef || m === 0xfe) continue;
     parts.push(seg);
     if (m === 0xda) { // copy the compressed data up to the next real marker
       let p = o;
@@ -61,7 +60,7 @@ export function jpeg(b) {
 }
 
 export function png(b) {
-  const keep = new Set('IHDR PLTE IDAT IEND tRNS gAMA cHRM sRGB iCCP sBIT cICP acTL fcTL fdAT bKGD pHYs'.split(' '));
+  const keep = new Set('IHDR PLTE IDAT IEND tRNS acTL fcTL fdAT'.split(' '));
   const parts = [b.subarray(0, 8)];
   for (let o = 8; o + 12 <= b.length;) {
     const len = u32(b, o), type = txt(b, o + 4, 4);
@@ -90,8 +89,8 @@ function riff(b, keep, patch) {
   new DataView(head.buffer).setUint32(4, body.length + 4, true);
   return join([head, body]);
 }
-export const webp = (b) => riff(b, new Set(['VP8 ', 'VP8L', 'VP8X', 'ALPH', 'ANIM', 'ANMF', 'ICCP']),
-  (id, c) => { if (id === 'VP8X') c[8] &= ~0x0c; });
+export const webp = (b) => riff(b, new Set(['VP8 ', 'VP8L', 'VP8X', 'ALPH', 'ANIM', 'ANMF']),
+  (id, c) => { if (id === 'VP8X') c[8] &= ~0x2c; });
 export const wav = (b) => riff(b, new Set(['fmt ', 'data', 'fact', 'ds64']));
 
 export function gif(b) {

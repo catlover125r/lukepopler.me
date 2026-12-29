@@ -29,9 +29,10 @@ self.onmessage = async ({ data: { file, mode } }) => {
       if (!r.success) throw new Error(r.error || 'Could not clean this file.');
       out = new Uint8Array(r.data);
     } else out = await cleaner(bytes);
+    const same = out.length === bytes.length && out.every((v, i) => v === bytes[i]);
     let tags = null;
     try { tags = await read(file.name, new Blob([out])); } catch { /* the check is optional */ }
-    self.postMessage({ out, tags }, [out.buffer]);
+    self.postMessage({ out, tags, same }, [out.buffer]);
   } catch (e) {
     self.postMessage({ error: e.message || String(e) });
   }

@@ -62,19 +62,34 @@ function show(file, tags) {
   out.append(copy, tables(tags));
 }
 
-function cleaned(file, { out: bytes, tags }) {
+function cleaned(file, { out: bytes, tags, same }) {
   const dot = file.name.lastIndexOf('.');
   const name = dot > 0 ? `${file.name.slice(0, dot)}-clean${file.name.slice(dot)}` : `${file.name}-clean`;
   const blob = new Blob([bytes], { type: file.type || 'application/octet-stream' });
   url = URL.createObjectURL(blob);
-  out.append(el('p', 'Metadata removed', 'big'));
+  out.append(el('p', same ? 'No hidden metadata found in this file' : 'Metadata removed', 'big'));
   const a = el('a', `Download ${name}`, 'button');
   a.href = url;
   a.download = name;
+  // Saving through the file picker avoids the download manager, which records where a file came from.
+  if (window.showSaveFilePicker) {
+    a.textContent = `Save ${name}`;
+    a.onclick = async (event) => {
+      event.preventDefault();
+      try {
+        const to = await (await showSaveFilePicker({ suggestedName: name })).createWritable();
+        await to.write(blob);
+        await to.close();
+        a.textContent = 'Saved';
+      } catch (e) {
+        if (e.name !== 'AbortError') status.textContent = 'Could not save the file. Try again.';
+      }
+    };
+  }
   out.append(a, el('p', 'Your original file is unchanged. The file name itself is not edited, so rename it if it says too much.', 'note'));
   if (!tags) { out.append(el('p', 'The new file could not be re-read to check it.')); return; }
   out.append(el('h2', 'Still readable in the new file'), el('hr'),
-    el('p', 'Read back from the cleaned copy. These are mostly facts needed to open it, such as dimensions, format and colour profile.', 'note'));
+    el('p', 'Read back from the cleaned copy. These describe the image or media itself, such as its size and format, and are needed to open it.', 'note'));
   out.append(tables(tags));
 }
 

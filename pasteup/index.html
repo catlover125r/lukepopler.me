@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PasteUp</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <div id="stage"><canvas id="view" aria-label="Artwork"></canvas></div>
+  <aside>
+    <nav>
+      <button id="tabRip" class="on">Rip</button>
+      <button id="tabBleed">Bleed</button>
+    </nav>
+
+    <section id="ripPanel">
+      <p>Drag on the poster to tear it.</p>
+      <label class="file">Poster<input type="file" id="topFile" accept="image/*"></label>
+      <label class="file">Underneath<input type="file" id="underFile" accept="image/*"></label>
+      <label>Rip width<input type="range" id="width" min="3" max="30" value="12"></label>
+      <label>Ragged<input type="range" id="ragged" min="0" max="100" value="55"></label>
+      <label>Flap<input type="range" id="flap" min="0" max="100" value="55"></label>
+      <label>Wrinkles<input type="range" id="relief" min="0" max="200" value="100"></label>
+      <label class="check"><input type="checkbox" id="clearHoles">See-through holes</label>
+      <div class="row">
+        <button id="undo">Undo</button>
+        <button id="clear">Clear</button>
+        <button id="shuffle">Shuffle</button>
+      </div>
+    </section>
+
+    <section id="bleedPanel" hidden>
+      <label class="file">Drawing<input type="file" id="artFile" accept="image/*"></label>
+      <label>Text<textarea id="text" rows="2">Ink
+Bleed</textarea></label>
+      <label>Font
+        <select id="font">
+          <option value="italic 900 Georgia">Georgia</option>
+          <option value="900 'Helvetica Neue'">Helvetica</option>
+          <option value="400 'UnifrakturMaguntia', Luminari">Blackletter</option>
+          <option value="400 'Snell Roundhand'">Script</option>
+          <option value="400 'American Typewriter'">Typewriter</option>
+        </select>
+      </label>
+      <label>Spread<input type="range" id="spread" min="0" max="100" value="45"></label>
+      <label>Soak<input type="range" id="soak" min="0" max="100" value="55"></label>
+      <label>Feather<input type="range" id="feather" min="0" max="100" value="50"></label>
+      <label>Ink amount<input type="range" id="amount" min="10" max="100" value="88"></label>
+      <div class="row">
+        <label class="color">Ink<input type="color" id="ink" value="#8e0f22"></label>
+        <label class="color">Paper<input type="color" id="paper" value="#efeade"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="keepColor" checked>Keep drawing colors</label>
+    </section>
+
+    <button id="save" class="primary">Save PNG</button>
+  </aside>
+</main>
+<script src="common.js"></script>
+<script src="rip.js"></script>
+<script src="bleed.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

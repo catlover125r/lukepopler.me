@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="robots" content="noindex">
-<title>Chat</title>
+<title>Qwen4</title>
 <script src="https://accounts.google.com/gsi/client" async></script>
 <style>
 :root{--bg:#fff;--fg:#111;--dim:#888;--line:#e5e5e5;color-scheme:light dark}
@@ -54,7 +54,7 @@ async function start() {
   show(false);
   const render = () => {
     if (!window.google) return setTimeout(render, 100);
-    google.accounts.id.initialize({ client_id: me.clientId, hd: "seq.org", callback: async r => {
+    google.accounts.id.initialize({ client_id: me.clientId, callback: async r => {
       const res = await post("/login", { credential: r.credential });
       const data = await res.json();
       if (res.ok) { save(data.token); show(true); } else $("#error").textContent = data.error;

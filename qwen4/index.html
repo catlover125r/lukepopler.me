@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Qwen4</title>
 <script src="https://accounts.google.com/gsi/client" async></script>
+<script src="/qwen4/md.js"></script>
 <style>
 :root{--bg:#fff;--fg:#111;--dim:#888;--line:#e5e5e5;color-scheme:light}
 *{box-sizing:border-box}
@@ -16,7 +17,28 @@ button{font:inherit;font-size:14px;color:var(--dim);background:none;border:0;pad
 #login{margin:auto;text-align:center;padding:16px;display:flex;flex-direction:column;gap:12px;align-items:center;min-height:80px}
 #log{flex:1;overflow-y:auto;padding:8px 16px;display:flex;flex-direction:column;gap:20px}
 .msg{white-space:pre-wrap;overflow-wrap:anywhere}
-.user{color:var(--dim)}
+.user{color:var(--dim);flex-shrink:0}
+.assistant{white-space:normal;flex-shrink:0;min-width:0}
+.body>*,.think>div>*{margin:0 0 12px}
+.body>:last-child,.think>div>:last-child{margin-bottom:0}
+h2,h3,h4,h5,h6{font-size:16px;margin-top:20px!important}
+h2{font-size:19px}
+h3{font-size:17px}
+.body>:first-child{margin-top:0!important}
+ul,ol{padding-left:22px}
+li+li,li>ul,li>ol{margin-top:4px}
+code{font:14px/1.45 ui-monospace,Menlo,monospace;background:#f4f4f4;padding:1px 4px;border-radius:4px}
+pre{background:#f4f4f4;padding:12px;border-radius:6px;overflow-x:auto}
+pre code{padding:0;background:none}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:6px 16px 6px 0;border-bottom:1px solid var(--line)}
+blockquote{padding-left:12px;border-left:2px solid var(--line);color:var(--dim)}
+hr{border:0;border-top:1px solid var(--line)}
+a{color:inherit}
+.think{color:var(--dim);font-size:14px;margin-bottom:12px}
+.think summary{cursor:pointer;padding:4px 0}
+.think>div{padding:8px 0 0 12px;border-left:2px solid var(--line)}
 form{display:flex;gap:12px;align-items:flex-end;padding:8px 16px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 textarea{flex:1;font:inherit;color:inherit;background:none;border:0;outline:0;padding:8px 0;resize:none;field-sizing:content;min-height:40px;max-height:30dvh}
 </style>
@@ -40,6 +62,16 @@ function add(role, text) {
   d.className = "msg " + role; d.textContent = text;
   $("#log").append(d); d.scrollIntoView({ block: "end" });
   return d;
+}
+function reply() {
+  const d = add("assistant", "");
+  const think = document.createElement("details"), label = document.createElement("summary");
+  const thought = document.createElement("div"), body = document.createElement("div");
+  think.className = "think"; think.hidden = true; think.append(label, thought);
+  body.className = "body"; body.textContent = "Waking up. The first reply can take a minute.";
+  d.append(think, body);
+  d.scrollIntoView({ block: "end" });
+  return { think, label, thought, body };
 }
 function show(inside) {
   $("#login").hidden = inside;
@@ -74,9 +106,18 @@ $("form").onsubmit = async e => {
   box.value = ""; add("user", text);
   const history = messages;
   history.push({ role: "user", content: text });
-  const out = add("assistant", "Waking up. The first reply can take a minute.");
+  const out = reply();
   stop = new AbortController();
-  let answer = "";
+  let answer = "", reasoning = "", timer = 0;
+  const paint = () => {
+    timer = 0;
+    const log = $("#log"), follow = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    out.think.hidden = !reasoning;
+    out.label.textContent = answer ? "Thought process" : "Thinking";
+    md(reasoning, out.thought);
+    if (answer) md(answer, out.body); else if (reasoning) out.body.textContent = "";
+    if (follow) log.scrollTop = log.scrollHeight;
+  };
   try {
     const res = await post("/chat", { messages: history }, stop.signal);
     if (res.status === 401) { save(""); return location.reload(); }
@@ -91,15 +132,18 @@ $("form").onsubmit = async e => {
       for (const line of lines) {
         if (!line.startsWith("data:") || line.includes("[DONE]")) continue;
         const d = JSON.parse(line.slice(5)).choices?.[0]?.delta;
-        if (d?.content) { answer += d.content; out.textContent = answer; }
-        else if (!answer && (d?.reasoning_content || d?.reasoning)) out.textContent = "Thinking";
-        out.scrollIntoView({ block: "end" });
+        reasoning += d?.reasoning_content || d?.reasoning || "";
+        answer += d?.content || "";
+        if (!timer && (answer || reasoning)) timer = setTimeout(paint, 80);
       }
     }
+    clearTimeout(timer);
     if (!answer) throw new Error("No reply. Try again.");
+    paint();
     history.push({ role: "assistant", content: answer });
   } catch (err) {
-    if (err.name !== "AbortError") { out.textContent = err.message; history.pop(); box.value = text; }
+    clearTimeout(timer);
+    if (err.name !== "AbortError") { out.body.textContent = err.message; history.pop(); box.value = text; }
   } finally { stop = null; }
 };
 start();

@@ -62,6 +62,21 @@ $('relief').oninput = () => { Rip.invalidate(); later(); };
 ['text', 'font', 'spread', 'soak', 'feather', 'amount', 'ink', 'paper', 'keepColor', 'real'].forEach(id => ($(id).oninput = later));
 $('text').addEventListener('input', () => { Bleed.setArt(null); $('artFile').value = ''; });
 
+// Hex boxes and colour swatches stay in step
+['ink', 'paper'].forEach(id => {
+  const swatch = $(id), hex = $(id + 'Hex');
+  swatch.addEventListener('input', () => (hex.value = swatch.value.toUpperCase()));
+  hex.oninput = () => {
+    let v = hex.value.trim().replace(/^#/, '');
+    if (/^[0-9a-f]{3}$/i.test(v)) v = v.replace(/./g, '$&$&');
+    if (!/^[0-9a-f]{6}$/i.test(v)) return;
+    swatch.value = '#' + v.toLowerCase();
+    later();
+  };
+  // tidy up (or undo a half-typed code) on leaving the box
+  hex.onchange = () => (hex.value = swatch.value.toUpperCase());
+});
+
 $('undo').onclick = () => { Rip.undo(); draw(); };
 $('clear').onclick = () => { Rip.clear(); draw(); };
 $('shuffle').onclick = () => { Rip.shuffle(); draw(); };

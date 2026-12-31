@@ -49,8 +49,8 @@ Bleed</textarea></label>
       <label>Feather<input type="range" id="feather" min="0" max="100" value="50"></label>
       <label>Ink amount<input type="range" id="amount" min="10" max="100" value="88"></label>
       <div class="row">
-        <label class="color">Ink<input type="color" id="ink" value="#8e0f22"></label>
-        <label class="color">Paper<input type="color" id="paper" value="#efeade"></label>
+        <div class="color">Ink<input type="color" id="ink" value="#8e0f22" aria-label="Ink color"><input type="text" id="inkHex" value="#8E0F22" maxlength="7" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Ink hex code"></div>
+        <div class="color">Paper<input type="color" id="paper" value="#efeade" aria-label="Paper color"><input type="text" id="paperHex" value="#EFEADE" maxlength="7" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Paper hex code"></div>
       </div>
       <label class="check"><input type="checkbox" id="keepColor" checked>Keep drawing colors</label>
       <label class="check"><input type="checkbox" id="real">Real ink</label>

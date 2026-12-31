@@ -14,7 +14,10 @@ input[type=range] { accent-color: #eee; }
 input[type=file] { color: #aaa; font-size: 13px; }
 textarea, select { background: #222; color: #eee; border: 1px solid #3a3a3a; border-radius: 6px; padding: 8px; font: inherit; }
 .check { display: flex; gap: 8px; align-items: center; }
-.color input { display: block; width: 100%; height: 36px; margin-top: 4px; background: none; border: 0; padding: 0; }
+.color { margin-bottom: 12px; min-width: 0; }
+.color input { display: block; width: 100%; height: 36px; margin-top: 4px; }
+.color input[type=color] { background: none; border: 0; padding: 0; }
+.color input[type=text] { background: #222; color: #eee; border: 1px solid #3a3a3a; border-radius: 6px; padding: 8px; font: 16px ui-monospace, Menlo, monospace; text-transform: uppercase; }
 button { background: #262626; color: #eee; border: 1px solid #3a3a3a; border-radius: 6px; padding: 10px; font: inherit; cursor: pointer; }
 button.on, button.primary { background: #eee; color: #111; border-color: #eee; }
 button.primary { width: 100%; }

@@ -108,7 +108,7 @@ $("form").onsubmit = async e => {
   history.push({ role: "user", content: text });
   const out = reply();
   stop = new AbortController();
-  let answer = "", reasoning = "", timer = 0;
+  let answer = "", reasoning = "", note = "", timer = 0;
   fetch(API + "/status", { headers: auth() }).then(r => r.json()).then(s => {
     if (s.awake === false && !answer && !reasoning && out.body.textContent === "Thinking")
       out.body.textContent = "Waking Luke\u2019s MacBook. The first reply can take a minute.";
@@ -119,7 +119,7 @@ $("form").onsubmit = async e => {
     out.think.hidden = !reasoning;
     out.label.textContent = answer ? "Thought process" : "Thinking";
     md(reasoning, out.thought);
-    if (answer) md(answer, out.body); else if (reasoning) out.body.textContent = "";
+    if (answer) md(answer, out.body); else if (reasoning || note) out.body.textContent = note;
     if (follow) log.scrollTop = log.scrollHeight;
   };
   try {
@@ -136,6 +136,7 @@ $("form").onsubmit = async e => {
       for (const line of lines) {
         if (!line.startsWith("data:") || line.includes("[DONE]")) continue;
         const d = JSON.parse(line.slice(5)).choices?.[0]?.delta;
+        if (d?.status) { note = d.status; reasoning += `\n\n*${note}*\n\n`; }
         reasoning += d?.reasoning_content || d?.reasoning || "";
         answer += d?.content || "";
         if (!timer && (answer || reasoning)) timer = setTimeout(paint, 80);

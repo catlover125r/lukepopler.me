@@ -68,7 +68,7 @@ function reply() {
   const think = document.createElement("details"), label = document.createElement("summary");
   const thought = document.createElement("div"), body = document.createElement("div");
   think.className = "think"; think.hidden = true; think.append(label, thought);
-  body.className = "body"; body.textContent = "Waking up. The first reply can take a minute.";
+  body.className = "body"; body.textContent = "Thinking";
   d.append(think, body);
   d.scrollIntoView({ block: "end" });
   return { think, label, thought, body };
@@ -109,6 +109,10 @@ $("form").onsubmit = async e => {
   const out = reply();
   stop = new AbortController();
   let answer = "", reasoning = "", timer = 0;
+  fetch(API + "/status", { headers: auth() }).then(r => r.json()).then(s => {
+    if (s.awake === false && !answer && !reasoning && out.body.textContent === "Thinking")
+      out.body.textContent = "Waking Luke\u2019s MacBook. The first reply can take a minute.";
+  }).catch(() => {});
   const paint = () => {
     timer = 0;
     const log = $("#log"), follow = log.scrollHeight - log.scrollTop - log.clientHeight < 80;

@@ -246,9 +246,6 @@ const Rip = (() => {
     t.save();
     t.globalCompositeOperation = 'source-atop';
     t.fillStyle = fibre;
-    // half-peeled skin, where some of the print is still hanging on
-    t.globalAlpha = 0.3;
-    path(t, band(1.7, 9.5)); t.fill();
     const core = band(1, 1.5);
     t.globalAlpha = 1;
     // hairline shadow where the printed skin steps down to the pulp

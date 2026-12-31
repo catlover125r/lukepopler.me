@@ -18,6 +18,7 @@ const bleedOpts = () => ({
   ink: $('ink').value,
   paper: $('paper').value,
   keepColor: $('keepColor').checked,
+  real: $('real').checked,
 });
 
 function draw() {
@@ -58,7 +59,7 @@ load($('artFile'), img => Bleed.setArt(img));
 
 ['ragged', 'flap', 'clearHoles'].forEach(id => ($(id).oninput = later));
 $('relief').oninput = () => { Rip.invalidate(); later(); };
-['text', 'font', 'spread', 'soak', 'feather', 'amount', 'ink', 'paper', 'keepColor'].forEach(id => ($(id).oninput = later));
+['text', 'font', 'spread', 'soak', 'feather', 'amount', 'ink', 'paper', 'keepColor', 'real'].forEach(id => ($(id).oninput = later));
 $('text').addEventListener('input', () => { Bleed.setArt(null); $('artFile').value = ''; });
 
 $('undo').onclick = () => { Rip.undo(); draw(); };

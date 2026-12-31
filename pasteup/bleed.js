@@ -27,6 +27,8 @@ const Bleed = (() => {
 
   const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
+  const luma = c => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+
   function render(target, o) {
     const src = source(o), W = src.width, H = src.height;
     const d = src.getContext('2d').getImageData(0, 0, W, H).data;
@@ -66,11 +68,13 @@ const Bleed = (() => {
         let a = Math.max(body * (0.86 + blot * 0.2 + fibre * 0.16), soaked);
         a = PU.clamp(a * o.amount);
         const grain = 1 + (fine(x / 2, y / 2) - 0.5) * 0.09 + (n(x / 14, y / 14) - 0.5) * 0.035;
+        const col = colored && tw[i] > 0.002 ? [tr[i] / tw[i], tg[i] / tw[i], tb[i] / tw[i]] : ink;
+        // real ink only darkens paper; otherwise light ink sits on top so it still shows
+        const lift = o.real ? 0 : PU.smooth(-20, 60, luma(col) - luma(paper));
         for (let k = 0; k < 3; k++) {
-          const col = colored && tw[i] > 0.002 ? [tr, tg, tb][k][i] / tw[i] : ink[k];
           const p = paper[k] * grain;
-          // multiply blend, so ink sinks into the paper tone
-          id.data[i * 4 + k] = p * (1 - a) + (col * p / 255) * a;
+          const sunk = col[k] * p / 255;
+          id.data[i * 4 + k] = p * (1 - a) + (sunk + (col[k] * grain - sunk) * lift) * a;
         }
         id.data[i * 4 + 3] = 255;
       }

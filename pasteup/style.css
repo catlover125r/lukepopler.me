@@ -21,6 +21,8 @@ textarea, select { background: #222; color: #eee; border: 1px solid #3a3a3a; bor
 button { background: #262626; color: #eee; border: 1px solid #3a3a3a; border-radius: 6px; padding: 10px; font: inherit; cursor: pointer; }
 button.on, button.primary { background: #eee; color: #111; border-color: #eee; }
 button.primary { width: 100%; }
+#brush { position: fixed; pointer-events: none; border-radius: 50%; border: 2px solid #fff; background: rgba(255,60,60,0.35); box-shadow: 0 0 0 1px #000; transform: translate(-50%, -50%); }
+#brush[hidden] { display: none; }
 @media (min-width: 760px) {
   main { flex-direction: row; height: 100vh; }
   #stage { flex: 1; height: 100vh; padding: 24px; min-width: 0; }

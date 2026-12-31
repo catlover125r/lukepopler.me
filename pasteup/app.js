@@ -85,6 +85,30 @@ const point = e => {
   const b = view.getBoundingClientRect();
   return { x: (e.clientX - b.left) * view.width / b.width, y: (e.clientY - b.top) * view.height / b.height };
 };
+// A circle the size of the rip: follows the mouse, and appears while the width slider moves
+let brushTimer = 0;
+function showBrush(x, y) {
+  const b = view.getBoundingClientRect();
+  const size = $('width').value / 100 * Math.min(b.width, b.height);
+  const brush = $('brush');
+  brush.style.width = brush.style.height = size + 'px';
+  brush.style.left = (x ?? b.left + b.width / 2) + 'px';
+  brush.style.top = (y ?? b.top + b.height / 2) + 'px';
+  brush.hidden = false;
+  clearTimeout(brushTimer);
+}
+const hideBrush = () => ($('brush').hidden = true);
+$('width').oninput = () => {
+  showBrush();
+  brushTimer = setTimeout(hideBrush, 900);
+};
+view.addEventListener('pointermove', e => {
+  if (mode === 'rip' && e.pointerType === 'mouse' && !drag) showBrush(e.clientX, e.clientY);
+});
+view.addEventListener('pointerleave', hideBrush);
+view.addEventListener('pointerdown', hideBrush);
+addEventListener('scroll', hideBrush, true);
+
 view.onpointerdown = e => {
   if (mode !== 'rip') return;
   view.setPointerCapture(e.pointerId);

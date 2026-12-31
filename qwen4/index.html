@@ -36,6 +36,7 @@ th,td{text-align:left;vertical-align:top;padding:6px 16px 6px 0;border-bottom:1p
 blockquote{padding-left:12px;border-left:2px solid var(--line);color:var(--dim)}
 hr{border:0;border-top:1px solid var(--line)}
 a{color:inherit}
+.note{color:var(--dim);overflow-wrap:anywhere}
 .think{color:var(--dim);font-size:14px;margin-bottom:12px}
 .think summary{cursor:pointer;padding:4px 0}
 .think>div{padding:8px 0 0 12px;border-left:2px solid var(--line)}
@@ -119,7 +120,8 @@ $("form").onsubmit = async e => {
     out.think.hidden = !reasoning;
     out.label.textContent = answer ? "Thought process" : "Thinking";
     md(reasoning, out.thought);
-    if (answer) md(answer, out.body); else if (reasoning || note) out.body.textContent = note;
+    if (answer) md(answer, out.body); else if (reasoning || note) out.body.textContent = "";
+    if (note) { const p = document.createElement("p"); p.className = "note"; p.textContent = note + "\u2026"; out.body.append(p); }
     if (follow) log.scrollTop = log.scrollHeight;
   };
   try {
@@ -139,6 +141,7 @@ $("form").onsubmit = async e => {
         if (d?.status) { note = d.status; reasoning += `\n\n*${note}*\n\n`; }
         reasoning += d?.reasoning_content || d?.reasoning || "";
         answer += d?.content || "";
+        if (d?.content?.trim()) note = "";
         if (!timer && (answer || reasoning)) timer = setTimeout(paint, 80);
       }
     }

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="robots" content="noindex">
+<title>Chat</title>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<style>
+:root{--bg:#fff;--fg:#111;--dim:#888;--line:#e5e5e5;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--fg:#eee;--dim:#777;--line:#222}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:640px;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:16px/1.5 -apple-system,system-ui,sans-serif}
+[hidden]{display:none!important}
+nav{display:flex;justify-content:space-between;padding:8px 16px}
+button{font:inherit;font-size:14px;color:var(--dim);background:none;border:0;padding:8px 0;cursor:pointer}
+#login{margin:auto;text-align:center;padding:16px;display:flex;flex-direction:column;gap:12px;align-items:center;min-height:80px}
+#log{flex:1;overflow-y:auto;padding:8px 16px;display:flex;flex-direction:column;gap:20px}
+.msg{white-space:pre-wrap;overflow-wrap:anywhere}
+.user{color:var(--dim)}
+form{display:flex;gap:12px;align-items:flex-end;padding:8px 16px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+textarea{flex:1;font:inherit;color:inherit;background:none;border:0;outline:0;padding:8px 0;resize:none;field-sizing:content;min-height:40px;max-height:30dvh}
+</style>
+</head>
+<body>
+<div id="login" hidden><div id="google"></div><div id="error"></div></div>
+<nav hidden><button id="new">New</button><button id="out">Sign out</button></nav>
+<div id="log" hidden></div>
+<form hidden><textarea rows="1" placeholder="Message" aria-label="Message"></textarea><button>Send</button></form>
+<script>
+const $ = s => document.querySelector(s);
+const API = "https://lukes-macbook-pro.tailf4eb1b.ts.net:8443";
+let token = ""; try { token = localStorage.getItem("chat") || ""; } catch {}
+const save = t => { token = t; try { localStorage.setItem("chat", t); } catch {} };
+const auth = () => token ? { authorization: "Bearer " + token } : {};
+const post = (path, data, signal) => fetch(API + path, { method: "POST", headers: { "content-type": "application/json", ...auth() }, body: JSON.stringify(data), signal });
+let messages = [], stop = null;
+
+function add(role, text) {
+  const d = document.createElement("div");
+  d.className = "msg " + role; d.textContent = text;
+  $("#log").append(d); d.scrollIntoView({ block: "end" });
+  return d;
+}
+function show(inside) {
+  $("#login").hidden = inside;
+  for (const s of ["nav", "#log", "form"]) $(s).hidden = !inside;
+}
+async function start() {
+  let me;
+  try { me = await (await fetch(API + "/me", { headers: auth() })).json(); }
+  catch { show(false); $("#error").textContent = "The computer at home is offline."; return; }
+  if (me.email) return show(true);
+  show(false);
+  const render = () => {
+    if (!window.google) return setTimeout(render, 100);
+    google.accounts.id.initialize({ client_id: me.clientId, hd: "seq.org", callback: async r => {
+      const res = await post("/login", { credential: r.credential });
+      const data = await res.json();
+      if (res.ok) { save(data.token); show(true); } else $("#error").textContent = data.error;
+    } });
+    google.accounts.id.renderButton($("#google"), { size: "large", width: 260 });
+  };
+  render();
+}
+$("#new").onclick = () => { stop?.abort(); messages = []; $("#log").textContent = ""; };
+$("#out").onclick = async () => { stop?.abort(); save(""); location.reload(); };
+$("textarea").onkeydown = e => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer:fine)").matches) { e.preventDefault(); $("form").requestSubmit(); }
+};
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  const box = $("textarea"), text = box.value.trim();
+  if (!text || stop) return;
+  box.value = ""; add("user", text);
+  const history = messages;
+  history.push({ role: "user", content: text });
+  const out = add("assistant", "Waking up. The first reply can take a minute.");
+  stop = new AbortController();
+  let answer = "";
+  try {
+    const res = await post("/chat", { messages: history }, stop.signal);
+    if (res.status === 401) { save(""); return location.reload(); }
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Could not reach the computer.");
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += value;
+      const lines = buf.split("\n"); buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith("data:") || line.includes("[DONE]")) continue;
+        const d = JSON.parse(line.slice(5)).choices?.[0]?.delta;
+        if (d?.content) { answer += d.content; out.textContent = answer; }
+        else if (!answer && (d?.reasoning_content || d?.reasoning)) out.textContent = "Thinking";
+        out.scrollIntoView({ block: "end" });
+      }
+    }
+    if (!answer) throw new Error("No reply. Try again.");
+    history.push({ role: "assistant", content: answer });
+  } catch (err) {
+    if (err.name !== "AbortError") { out.textContent = err.message; history.pop(); box.value = text; }
+  } finally { stop = null; }
+};
+start();
+</script>
+</body>
+</html>

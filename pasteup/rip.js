@@ -3,7 +3,7 @@ const Rip = (() => {
   let W = 1200, H = 1600, seed = 7;
   let topImg = null, underImg = null;
   let rips = [];
-  let shade = null, topCache = null, underCache = null;
+  let shade = null, topCache = null, underCache = null, pulp = null;
 
   // Default artwork so the tool works before anything is loaded
   function demo(under) {
@@ -110,7 +110,7 @@ const Rip = (() => {
 
   function invalidate(what) {
     if (what === 'all') shade = null;
-    topCache = underCache = null;
+    topCache = underCache = pulp = null;
   }
 
   function prepare(o) {
@@ -197,6 +197,91 @@ const Rip = (() => {
     return x.createPattern(c, 'no-repeat');
   }
 
+  // The inside of torn paper: grey-white pulp full of short fibres
+  function buildPulp(strength) {
+    const c = PU.canvas(W, H), x = c.getContext('2d');
+    const n = PU.noise(seed + 41), r = PU.rng(seed + 43);
+    const id = x.createImageData(W, H);
+    for (let y = 0; y < H; y++)
+      for (let px = 0; px < W; px++) {
+        const i = y * W + px;
+        const v = 226 + (n(px / 26, y / 26) - 0.5) * 34 + (n(px / 6, y / 6) - 0.5) * 30 +
+          (n(px / 1.6, y / 1.6) - 0.5) * 42 + shade[i] * 34 * strength;
+        id.data[i * 4] = v + 3; id.data[i * 4 + 1] = v + 1; id.data[i * 4 + 2] = v - 5; id.data[i * 4 + 3] = 255;
+      }
+    x.putImageData(id, 0, 0);
+    x.lineCap = 'round';
+    for (let i = 0, count = W * H / 260; i < count; i++) {
+      const px = r() * W, py = r() * H, a = r() * Math.PI * 2, len = 3 + r() * 11;
+      x.strokeStyle = r() < 0.6 ? `rgba(255,255,252,${0.3 + r() * 0.6})` : `rgba(105,96,84,${0.1 + r() * 0.3})`;
+      x.lineWidth = 0.5 + r() * 1.1;
+      x.beginPath(); x.moveTo(px, py);
+      x.quadraticCurveTo(px + Math.cos(a + 0.6) * len / 2, py + Math.sin(a + 0.6) * len / 2, px + Math.cos(a) * len, py + Math.sin(a) * len);
+      x.stroke();
+    }
+    return c;
+  }
+
+  // Cut one tear into the poster, leaving an uneven band of exposed pulp
+  function tear(t, g, ripSeed, fibre) {
+    const r = PU.rng(ripSeed + 5), n = PU.noise(ripSeed + 11);
+    const hole = roughen(g.poly, g.amp, PU.rng(ripSeed + 3));
+    const out = area(hole) > 0 ? 1 : -1;
+    let run = 0;
+    const edge = hole.map((p, k) => {
+      const prev = hole[(k + hole.length - 1) % hole.length];
+      run += Math.hypot(p.x - prev.x, p.y - prev.y);
+      // a normal taken over several points, so the band does not fold over itself
+      const a = hole[(k + hole.length - 4) % hole.length], b = hole[(k + 4) % hole.length];
+      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      return { p, run, nx: (b.y - a.y) / len * out, ny: -(b.x - a.x) / len * out };
+    });
+    // width swells and pinches along the tear, sometimes down to almost nothing
+    const band = (scale, offset) => edge.map(e => {
+      const swell = Math.pow(n(e.run / 75, offset), 2.2) * g.half * 0.55 + n(e.run / 13, offset + 3) * 7;
+      const w = swell * scale + (r() - 0.5) * 4;
+      return { x: e.p.x + e.nx * w, y: e.p.y + e.ny * w };
+    });
+
+    t.save();
+    t.globalCompositeOperation = 'source-atop';
+    t.fillStyle = fibre;
+    // half-peeled skin, where some of the print is still hanging on
+    t.globalAlpha = 0.3;
+    path(t, band(1.7, 9.5)); t.fill();
+    const core = band(1, 1.5);
+    t.globalAlpha = 1;
+    // hairline shadow where the printed skin steps down to the pulp
+    t.strokeStyle = 'rgba(40,30,25,0.11)';
+    t.lineWidth = 2.5;
+    path(t, core); t.stroke();
+    path(t, core); t.fill();
+    // the sheet has thickness: shade the lip just above the hole
+    [[11, 0.08], [6, 0.12], [2.5, 0.22]].forEach(([lw, alpha]) => {
+      t.strokeStyle = `rgba(70,58,45,${alpha})`;
+      t.lineWidth = lw;
+      path(t, hole); t.stroke();
+    });
+    t.globalCompositeOperation = 'destination-out';
+    path(t, hole); t.fill();
+    // loose fibres left sticking out over the hole
+    t.globalCompositeOperation = 'source-over';
+    t.lineCap = 'round';
+    edge.forEach(e => {
+      if (r() > 0.16) return;
+      const len = 2 + r() * r() * 10, lean = (r() - 0.5) * 2.6;
+      const dx = -e.nx - e.ny * lean, dy = -e.ny + e.nx * lean, m = Math.hypot(dx, dy) || 1;
+      t.strokeStyle = `rgba(232,228,218,${0.25 + r() * 0.5})`;
+      t.lineWidth = 0.6 + r() * 1.4;
+      t.beginPath();
+      t.moveTo(e.p.x + e.nx * 2, e.p.y + e.ny * 2);
+      const curl = (r() - 0.5) * len * 0.9;
+      t.quadraticCurveTo(e.p.x + dx / m * len / 2 - dy / m * curl, e.p.y + dy / m * len / 2 + dx / m * curl, e.p.x + dx / m * len, e.p.y + dy / m * len);
+      t.stroke();
+    });
+    t.restore();
+  }
+
   // Paper folded back from the end of a tear, showing its blank side
   function drawFlap(x, g, rip, o, paper) {
     const length = Math.min(g.total * 0.8, g.half * 6.2) * o.flap;
@@ -246,18 +331,26 @@ const Rip = (() => {
     const across = x.createLinearGradient(p.x, p.y, q.x, q.y);
     [[0, '#d3d0c9'], [0.3, '#ffffff'], [0.75, '#f3f1ec'], [1, '#c4c0b8']].forEach(([s, c]) => across.addColorStop(s, c));
     x.fillStyle = across; x.fillRect(0, 0, W, H);
-    // one hard diagonal crease where the strip twisted as it was pulled
-    const k0 = at(0, fw * (0.3 + r() * 0.6)), k1 = at(length * (0.55 + r() * 0.3), -fw * 1.3), k2 = at(0, -fw * 1.6);
-    x.fillStyle = 'rgba(120,115,106,0.2)';
-    path(x, [k0, k1, k2]); x.fill();
     // pinch creases running from the fold
     x.lineCap = 'round';
     for (let i = 0; i < 7; i++) {
       const s = at(-half * 0.1, (r() - 0.5) * fw * 1.6), e = at(length * (0.3 + r() * 0.6), (r() - 0.5) * fw * 1.9);
-      const tone = `rgba(90,86,80,${0.12 + r() * 0.22})`;
-      x.lineWidth = 1.5 + r() * 4;
-      blurred(x, tone, 2, () => { x.beginPath(); x.moveTo(s.x, s.y); x.lineTo(e.x, e.y); x.stroke(); });
+      const tone = `rgba(90,86,80,${0.1 + r() * 0.14})`;
+      x.lineWidth = 3 + r() * 9;
+      const bow = (r() - 0.5) * fw * 0.5;
+      blurred(x, tone, 7, () => { x.beginPath(); x.moveTo(s.x, s.y); x.quadraticCurveTo((s.x + e.x) / 2 + n.x * bow, (s.y + e.y) / 2 + n.y * bow, e.x, e.y); x.stroke(); });
     }
+    x.globalAlpha = 0.45;
+    x.drawImage(pulp, 0, 0);
+    x.globalAlpha = 1;
+    // pale fibres along the torn free edge
+    x.globalCompositeOperation = 'source-over';
+    x.lineJoin = 'round';
+    x.strokeStyle = 'rgba(250,248,242,0.3)';
+    x.lineWidth = half * 0.035;
+    x.beginPath();
+    body.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)));
+    x.stroke();
     x.restore();
   }
 
@@ -269,22 +362,11 @@ const Rip = (() => {
 
     const top = PU.canvas(W, H), t = top.getContext('2d');
     t.drawImage(topCache, 0, 0);
-    geo.forEach((g, i) => {
-      // white torn fibres, then the hole cut slightly inside them
-      t.globalCompositeOperation = 'source-atop';
-      t.fillStyle = '#f4f1ea';
-      const rim = g.poly.map((p, k) => {
-        const a = g.poly[(k + g.poly.length - 1) % g.poly.length], b = g.poly[(k + 1) % g.poly.length];
-        const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-        const w = 3 + PU.rng(rips[i].seed + k)() * g.half * 0.2;
-        // outward is whichever normal leaves the polygon
-        return { x: p.x + (b.y - a.y) / len * w * g.sign, y: p.y - (b.x - a.x) / len * w * g.sign };
-      }, g.sign = area(g.poly) > 0 ? 1 : -1);
-      path(t, roughen(rim, g.amp * 0.6, PU.rng(rips[i].seed + 5))); t.fill();
-      t.globalCompositeOperation = 'destination-out';
-      path(t, roughen(g.poly, g.amp, PU.rng(rips[i].seed + 3))); t.fill();
-      t.globalCompositeOperation = 'source-over';
-    });
+    if (geo.length) {
+      if (!pulp) pulp = buildPulp(o.relief);
+      const fibre = t.createPattern(pulp, 'no-repeat');
+      geo.forEach((g, i) => tear(t, g, rips[i].seed, fibre));
+    }
 
     if (!o.clearHoles) x.drawImage(underCache, 0, 0);
     x.save();

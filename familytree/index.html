@@ -49,13 +49,16 @@ const centre=()=>{const r=box();return{x:r.left+(0-vb.x)/vb.w*r.width,y:r.top+(0
 svg.addEventListener("wheel",e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(e.deltaY*(e.ctrlKey?.01:.002)))},{passive:false});
 svg.addEventListener("contextmenu",e=>e.preventDefault());
 const ptr=new Map();let pinch=null,tapT=0,tapX=0,tapY=0;
-const two=()=>{const [a,b]=[...ptr.values()];return{mx:(a.x+b.x)/2,my:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}};
-svg.addEventListener("pointerdown",e=>{svg.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:performance.now(),pan:e.pointerType!="touch"&&(e.shiftKey||e.button!=0),mv:0});if(ptr.size==2)pinch=two()});
+const two=()=>{const [a,b]=[...ptr.values()];return{mx:(a.x+b.x)/2,my:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y),an:Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI}};
+svg.addEventListener("pointerdown",e=>{try{svg.setPointerCapture(e.pointerId)}catch(_){}ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:performance.now(),rot:e.pointerType!="touch"&&(e.shiftKey||e.button!=0),mv:0});pinch=ptr.size==2?two():null});
+function gesture(p,q){const r=box(),k=r.width/vb.w,vx=vb.x+(p.mx-r.left)/k,vy=vb.y+(p.my-r.top)/k,c=Math.cos(-R*Math.PI/180),s=Math.sin(-R*Math.PI/180),lx=vx*c-vy*s,ly=vx*s+vy*c;
+ const w=Math.max(1e-3,Math.min(1e7,vb.w*(q.d&&p.d?p.d/q.d:1)));setR(R+norm(q.an-p.an));vb.w=w;
+ const c2=Math.cos(R*Math.PI/180),s2=Math.sin(R*Math.PI/180),nx=lx*c2-ly*s2,ny=lx*s2+ly*c2,k2=r.width/w;vb.x=nx-(q.mx-r.left)/k2;vb.y=ny-(q.my-r.top)/k2;apply()}
 svg.addEventListener("pointermove",e=>{const o=ptr.get(e.pointerId);if(!o)return;const nx=e.clientX,ny=e.clientY;o.mv=Math.max(o.mv,Math.hypot(nx-o.x0,ny-o.y0));
- if(ptr.size==1){if(o.pan)panBy(nx-o.x,ny-o.y);else{const c=centre();setR(R+norm((Math.atan2(ny-c.y,nx-c.x)-Math.atan2(o.y-c.y,o.x-c.x))*180/Math.PI))}}
+ if(ptr.size==1){if(o.rot){const c=centre();setR(R+norm((Math.atan2(ny-c.y,nx-c.x)-Math.atan2(o.y-c.y,o.x-c.x))*180/Math.PI))}else panBy(nx-o.x,ny-o.y)}
  o.x=nx;o.y=ny;
- if(ptr.size==2&&pinch){const q=two();panBy(q.mx-pinch.mx,q.my-pinch.my);if(pinch.d&&q.d)zoomAt(q.mx,q.my,pinch.d/q.d);pinch=q}});
-const up=e=>{const o=ptr.get(e.pointerId);ptr.delete(e.pointerId);pinch=null;
+ if(ptr.size==2&&pinch){const q=two();gesture(pinch,q);pinch=q}});
+const up=e=>{const o=ptr.get(e.pointerId);ptr.delete(e.pointerId);pinch=ptr.size==2?two():null;
  if(e.type=="pointerup"&&o&&o.mv<8&&ptr.size==0&&performance.now()-o.t<350){const now=performance.now();if(now-tapT<350&&Math.hypot(o.x-tapX,o.y-tapY)<40){zoomAt(o.x,o.y,.45);tapT=0}else{tapT=now;tapX=o.x;tapY=o.y}}};
 svg.addEventListener("pointerup",up);svg.addEventListener("pointercancel",up);
 function start(){const r=box();vb.w=1000;vb.h=1000*r.height/r.width;vb.x=-500;vb.y=-150-vb.h/2;setR(0);apply()}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page not found | Luke Popler</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; }
+    main { width: 100%; max-width: 640px; margin: 0 auto; padding: 48px 20px; box-sizing: border-box; }
+    .code { font-size: clamp(96px, 26vw, 220px); line-height: .9; font-weight: 400; letter-spacing: -.04em; margin: 0; }
+    h1 { font-size: 22px; font-weight: 400; margin: 32px 0 6px; }
+    .path { margin: 0; color: #666; font-size: 15px; overflow-wrap: anywhere; }
+    .lane { position: relative; height: 1px; margin: 44px 0 40px; background: linear-gradient(to right, #000 0 72%, transparent 72%); }
+    .lane:after { content: ""; position: absolute; left: 72%; right: 0; top: 0; border-top: 1px dashed #bbb; }
+    .dot { position: absolute; top: -4px; left: 0; width: 9px; height: 9px; border-radius: 50%; background: #000; animation: run 1.6s cubic-bezier(.3, .6, .3, 1) forwards; }
+    @keyframes run { to { left: calc(72% - 9px); } }
+    .links { margin: 0; font-size: 17px; }
+    @media (prefers-reduced-motion: reduce) { .dot { animation: none; left: calc(72% - 9px); } }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="code" aria-hidden="true">404</p>
+    <h1>This page ran off course.</h1>
+    <p class="path" id="path">It isn't here, or it moved.</p>
+    <div class="lane" aria-hidden="true"><span class="dot"></span></div>
+    <p class="links"><a href="/">Home</a> · <a href="/running">Cross Country &amp; Track</a> · <a href="mailto:lukepopler@gmail.com">Email</a></p>
+  </main>
+  <script>
+    try { document.getElementById("path").textContent = "Nothing at " + location.pathname + "."; } catch (e) {}
+  </script>
+</body>
+</html>

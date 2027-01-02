@@ -43,12 +43,12 @@ const home=ms=>go(0,-150,1000,ms),all=()=>{const r=box();go(0,-198,Math.max(1700
 function zoomAt(cx,cy,k){const r=box(),px=vb.x+(cx-r.left)/r.width*vb.w,py=vb.y+(cy-r.top)/r.height*vb.h,w=Math.max(40,Math.min(2600,vb.w*k));vb.x=px-(cx-r.left)/r.width*w;vb.y=py-(cy-r.top)/r.height*(w*r.height/r.width);vb.w=w;apply()}
 svg.addEventListener("wheel",e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(e.deltaY*(e.ctrlKey?.01:.002)))},{passive:false});
 const ptr=new Map();let moved=0,pd=0,start;
-svg.addEventListener("pointerdown",e=>{svg.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);moved=0;start=[e.clientX,e.clientY];if(ptr.size==2){const [a,b]=[...ptr.values()];pd=Math.hypot(a[0]-b[0],a[1]-b[1])}});
+let dt=null;svg.addEventListener("pointerdown",e=>{if(ptr.size==0)dt=e.target.closest&&e.target.closest("[data-n]");svg.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);moved=0;start=[e.clientX,e.clientY];if(ptr.size==2){const [a,b]=[...ptr.values()];pd=Math.hypot(a[0]-b[0],a[1]-b[1])}});
 svg.addEventListener("pointermove",e=>{if(!ptr.has(e.pointerId))return;const o=ptr.get(e.pointerId),r=box();
  if(ptr.size==1){vb.x-=(e.clientX-o[0])*vb.w/r.width;vb.y-=(e.clientY-o[1])*vb.w/r.width;apply()}
  ptr.set(e.pointerId,[e.clientX,e.clientY]);moved=Math.max(moved,Math.hypot(e.clientX-start[0],e.clientY-start[1]));
  if(ptr.size==2){const [a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd)zoomAt((a[0]+b[0])/2,(a[1]+b[1])/2,pd/d);pd=d}});
-const up=e=>{ptr.delete(e.pointerId);pd=0;if(e.type=="pointerup"&&moved<5&&ptr.size==0){const w=e.target.closest&&e.target.closest("[data-n]");if(w)sel(+w.dataset.n,true);else hide()}};
+const up=e=>{ptr.delete(e.pointerId);pd=0;if(e.type=="pointerup"&&moved<5&&ptr.size==0){const w=dt;if(w)sel(+w.dataset.n,true);else hide()}};
 svg.addEventListener("pointerup",up);svg.addEventListener("pointercancel",up);
 function hide(){$("#card").style.display="none";if(cur){N[cur].path.classList.remove("sel");cur=0}}
 $("#card").addEventListener("click",e=>{const b=e.target.closest("[data-s]");if(b)sel(+b.dataset.s,true)});
@@ -61,7 +61,7 @@ function info(n){const p=P[n],b=year(p,"Born"),d=year(p,"Died"),rl=(l,i)=>P[i]?`
  const lived=p.living?"Living. Name only.":b&&d?`Lived ${b} to ${d}, about ${d-b} years.`:b?`Born ${b}.`:d?`Died ${d}.`:"Dates not known yet.";
  return`<h3>${esc(p.name)}</h3><p class="m">${esc(kin(n))}</p><p>${lived}</p>${p.facts.length?`<dl>${p.facts.map(f=>`<dt>${esc(f[0])} · ${LV[f[2]]||esc(f[2])}</dt><dd>${esc(f[1])}</dd>`).join("")}</dl>`:""}${p.note?`<p>${esc(p.note)}</p>`:""}${p.missing?`<p class="m">Still missing: ${esc(p.missing)}</p>`:""}${p.src.map(s=>`<p class="m"><a href="${esc(s[1])}" target="_blank" rel="noopener">${esc(s[0])}</a></p>`).join("")}<div>${rl("Child",n>1?n>>1:0)}${rl("Father",2*n)}${rl("Mother",2*n+1)}</div>`}
 function sel(n,z){if(cur)N[cur].path.classList.remove("sel");cur=n;N[n].path.classList.add("sel");$("#card").innerHTML=info(n);$("#card").style.display="block";if(z){const o=N[n];go(o.x,o.y,n==1?900:Math.min(1400,Math.max(o.t*4,o.arc*3.2,220)))}}
-addEventListener("resize",apply);home(0);svg.addEventListener("dblclick",e=>{if(!e.target.closest("[data-n]"))home()});
+addEventListener("resize",apply);home(0);svg.addEventListener("dblclick",e=>{if(!dt)home()});
 })();
 
 </script></html>
